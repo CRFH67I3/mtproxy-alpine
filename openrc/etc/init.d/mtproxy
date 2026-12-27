@@ -1,0 +1,31 @@
+#!/sbin/openrc-run
+# /etc/init.d/mtproxy
+#
+# OpenRC service for a source-built Telegram MTProxy
+# (same files as github.com/dmazhukov/mtproxy-alpine, but without Docker).
+#
+# /opt/mtproxy/run.sh is the equivalent of the image's ENTRYPOINT: it refreshes
+# Telegram's config and then execs mtproto-proxy in the foreground.
+
+description="Telegram MTProto proxy (MTProxy)"
+
+command="/opt/mtproxy/run.sh"
+
+# supervise-daemon watches the process and restarts it when it dies
+# (the OpenRC equivalent of `docker run --restart=always`).
+supervisor="supervise-daemon"
+pidfile="/run/mtproxy.pid"
+respawn_delay="${MT_RESPAWN_DELAY:-2}"
+respawn_max="${MT_RESPAWN_MAX:-0}"    # 0 = unlimited
+respawn_period="${MT_RESPAWN_PERIOD:-60}"
+retry="TERM/10/KILL/5"
+
+# The tg:// links and startup output go to the log.
+output_log="/var/log/mtproxy.log"
+error_log="/var/log/mtproxy.log"
+
+depend() {
+	need localmount
+	need net          # run.sh downloads the config and looks up the external IP
+	after bootmisc
+}

@@ -78,3 +78,8 @@ exec mtproto-proxy curl http://localhost:2398/stats.
 - `total_special_connections`: number of inbound client connections
 - `total_max_special_connections`: the upper limit on inbound connections.
   Is equal to 60000 multiplied by worker count.
+
+## Running without Docker (Alpine OpenRC)
+
+To run `mtproto-proxy` directly on an Alpine host instead of Docker, use the
+OpenRC service files in [openrc/](openrc/README.md).

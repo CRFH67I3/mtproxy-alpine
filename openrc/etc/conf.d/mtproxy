@@ -1,0 +1,29 @@
+# /etc/conf.d/mtproxy  --  settings for /opt/mtproxy/run.sh (OpenRC).
+# Variable names are the same as the mtproxy-alpine image's environment.
+
+# Client-facing port (Telegram connects here) and the local-only stats port.
+HTTP_PORT=443
+STATISTICS_PORT=2398
+
+# Worker processes (the image's CMD uses --slaves 2).
+WORKERS=2
+
+# 32 hex chars per secret, up to 16 secrets separated by commas.
+# Leave empty: a secret is generated on first start and saved in
+# /var/lib/mtproxy/secret (replaces the image's /data volume).
+SECRET=
+
+# Optional tag from @MTProxybot (32 hex chars).
+TAG=
+
+# Optional: skip the auto-detection by setting these.
+# EXTERNAL_IP=1.2.3.4
+# INTERNAL_IP=10.0.0.2
+
+# User mtproto-proxy drops to after opening its sockets (upstream: nobody).
+RUN_USER=nobody
+
+# Handled by /etc/init.d/mtproxy (supervise-daemon).
+MT_RESPAWN_DELAY=2
+MT_RESPAWN_MAX=0
+MT_RESPAWN_PERIOD=60
