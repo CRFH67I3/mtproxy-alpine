@@ -83,3 +83,13 @@ exec mtproto-proxy curl http://localhost:2398/stats.
 
 To run `mtproto-proxy` directly on an Alpine host instead of Docker, use the
 OpenRC service files in [openrc/](openrc/README.md).
+
+## Building the image
+
+The Dockerfile is based on Alpine 3.25 (OpenSSL 3.5) and builds the current
+`TelegramMessenger/MTProxy` master, with the musl compatibility patch in
+`patches/randr_compat.patch`:
+
+```sh
+docker build -t mtproxy-alpine .
+```

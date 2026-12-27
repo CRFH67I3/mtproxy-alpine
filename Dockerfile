@@ -1,33 +1,36 @@
-FROM alpine:3.8
+FROM alpine:3.25 AS build
+
+# Build the current Telegram MTProxy master (actively maintained).
+# randr_compat.patch fixes two musl-only gaps in that source:
+#   - glibc-only <execinfo.h>/backtrace
+#   - glibc-only drand48_r() and friends
+ARG MTPROXY_REF=master
 
 COPY ./patches /mtproxy/patches
 
 RUN apk add --no-cache --virtual .build-deps \
-      git make gcc musl-dev linux-headers openssl-dev \
-    && git clone --single-branch https://github.com/TelegramMessenger/MTProxy.git /mtproxy/sources \
+      git make gcc musl-dev linux-headers openssl-dev zlib-dev \
+    && git clone --depth 1 --branch "${MTPROXY_REF}" https://github.com/TelegramMessenger/MTProxy.git /mtproxy/sources \
     && cd /mtproxy/sources \
     && patch -p0 -i /mtproxy/patches/randr_compat.patch \
-    && make -j$(getconf _NPROCESSORS_ONLN) \
-    && cp /mtproxy/sources/objs/bin/mtproto-proxy /mtproxy/ \
-    && rm -rf /mtproxy/{sources,patches} \
-    && apk add --virtual .rundeps libcrypto1.0 \
-    && apk del .build-deps
+    && make -j"$(nproc)" \
+    && install -D -m 0755 objs/bin/mtproto-proxy /mtproxy/mtproto-proxy
 
-FROM alpine:3.8
+FROM alpine:3.25
 LABEL maintainer="Alex Bogatikov <alexey.bogatikov@gmail.com>" \
       description="Telegram Messenger MTProto zero-configuration proxy server."
 
-ENV HTTP_PORT=8080
-ENV STATISTICS_PORT 2398
+ENV HTTP_PORT=443
+ENV STATISTICS_PORT=2398
 
-RUN apk add --no-cache curl \
-  && ln -s /usr/lib/libcrypto.so.43 /usr/lib/libcrypto.so.1.0.0
+# OpenSSL 3 from Alpine 3.25: libcrypto3 / libssl3 (replaces the old libcrypto1.0 hack).
+RUN apk add --no-cache curl ca-certificates libcrypto3 zlib
 
 WORKDIR /mtproxy
 
-COPY --from=0 /mtproxy/sources/objs/bin/mtproto-proxy .
-COPY ./bin/mtproxy.sh /bin/
-RUN chmod 777 /bin/mtproxy.sh
+COPY --from=build /mtproxy/mtproto-proxy .
+COPY ./bin/mtproxy.sh /bin/mtproxy.sh
+RUN chmod 0755 /bin/mtproxy.sh
 
 VOLUME /data
 

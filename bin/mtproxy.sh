@@ -11,7 +11,7 @@ if [ -z "$STATISTICS_PORT" ]; then
   STATISTICS_PORT=2398
 fi
 
-if [ -z "HTTP_PORT" ]; then
+if [ -z "$HTTP_PORT" ]; then
   HTTP_PORT=443
 fi
 
@@ -68,13 +68,13 @@ if [[ ! -z "$TAG" ]]; then
 fi
 
 REMOTE_CONFIG=/data/proxy-multi.conf
-curl -s https://core.telegram.org/getProxyConfig -o ${REMOTE_CONFIG} || {
+curl -fsS https://core.telegram.org/getProxyConfig -o ${REMOTE_CONFIG} || {
   echo '[F] Cannot download proxy configuration from Telegram servers.'
   exit 2
 }
 
 REMOTE_SECRET=/data/proxy-secret
-curl -s https://core.telegram.org/getProxySecret -o ${REMOTE_SECRET} || {
+curl -fsS https://core.telegram.org/getProxySecret -o ${REMOTE_SECRET} || {
   echo '[F] Cannot download proxy secret from Telegram servers.'
   exit 5
 }

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-image:
+    name: Build Docker image on Alpine 3.25 and smoke-test it
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build --pull -t mtproxy-alpine:ci .
+
+      - name: Smoke test the container
+        run: |
+          set -euo pipefail
+          docker run -d --name mtproxy \
+            -e HTTP_PORT=8443 -e STATISTICS_PORT=2398 \
+            -e EXTERNAL_IP=127.0.0.1 -e INTERNAL_IP=127.0.0.1 \
+            mtproxy-alpine:ci
+
+          ok=0
+          for i in $(seq 1 45); do
+            if docker exec mtproxy curl -fsS http://127.0.0.1:2398/stats > /tmp/stats; then
+              ok=1
+              break
+            fi
+            sleep 2
+          done
+          head -20 /tmp/stats || true
+          [ "$ok" = 1 ]
+          grep -q '^version' /tmp/stats
+
+      - name: Container logs
+        if: always()
+        run: docker logs mtproxy || true
+
+  shell-check:
+    name: Shell syntax check on Alpine 3.25
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: sh -n
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src alpine:3.25 sh -ec '
+            apk add --no-cache openrc >/dev/null
+            sh -n openrc/opt/mtproxy/run.sh
+            sh -n openrc/etc/init.d/mtproxy
+            sh -n bin/mtproxy.sh
+            echo "shell syntax OK"
+          '

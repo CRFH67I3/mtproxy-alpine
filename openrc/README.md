@@ -19,10 +19,11 @@ The service keeps its state (secret, `proxy-multi.conf`, `proxy-secret`) in
 ## Install
 
 The `mtproto-proxy` binary is expected at `/opt/mtproxy/mtproto-proxy`.
-Build it the same way as the Dockerfile does:
+Build it the same way as the Dockerfile does (Alpine 3.25, OpenSSL 3.5, current
+`TelegramMessenger/MTProxy` master):
 
 ```sh
-apk add --no-cache git make gcc musl-dev linux-headers openssl-dev
+apk add --no-cache git make gcc musl-dev linux-headers openssl-dev zlib-dev
 git clone --depth 1 https://github.com/TelegramMessenger/MTProxy.git /tmp/MTProxy
 cd /tmp/MTProxy
 patch -p0 -i /path/to/mtproxy-alpine/patches/randr_compat.patch
@@ -30,10 +31,9 @@ make -j"$(nproc)"
 install -D -m 0755 objs/bin/mtproto-proxy /opt/mtproxy/mtproto-proxy
 ```
 
-Note: this repository is from 2019 and its Dockerfile is pinned to `alpine:3.8`
-and an OpenSSL 1.0-era API. On current Alpine (OpenSSL 3) that old patch may not
-build against current sources — use the upstream MTProxy master (the clone
-above) or copy `mtproto-proxy` out of a working image instead.
+`randr_compat.patch` supplies the two musl compatibility pieces the upstream
+source assumes from glibc: `<execinfo.h>`/`backtrace()` and `drand48_r()`.
+The same steps are used by the top-level Dockerfile and the CI workflow.
 
 Then, from this `openrc/` directory:
 
