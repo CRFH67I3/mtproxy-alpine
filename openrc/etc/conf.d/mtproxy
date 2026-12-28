@@ -1,5 +1,6 @@
 # /etc/conf.d/mtproxy  --  settings for /opt/mtproxy/run.sh (OpenRC).
 # Variable names are the same as the mtproxy-alpine image's environment.
+# /etc/init.d/mtproxy exports these variables to run.sh.
 
 # Client-facing port (Telegram connects here) and the local-only stats port.
 HTTP_PORT=443

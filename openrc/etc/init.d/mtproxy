@@ -9,6 +9,11 @@
 
 description="Telegram MTProto proxy (MTProxy)"
 
+# openrc-run sources /etc/conf.d/mtproxy into this shell but does not export
+# those shell variables to child processes. run.sh is a child and reads its
+# settings from the environment, so export them before supervise-daemon runs it.
+export HTTP_PORT STATISTICS_PORT WORKERS SECRET TAG EXTERNAL_IP INTERNAL_IP RUN_USER
+
 command="/opt/mtproxy/run.sh"
 
 # supervise-daemon watches the process and restarts it when it dies
