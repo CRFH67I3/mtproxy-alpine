@@ -75,24 +75,29 @@ jobs:
           '
 
   installer-e2e:
-    name: One-click install + uninstall on Alpine 3.25 (no Dockerfile)
+    name: One-click install + uninstall on Alpine ${{ matrix.alpine }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        alpine: ["3.22", "3.23", "3.24", "3.25", "edge"]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install, verify and uninstall in a clean Alpine 3.25 container
+      - name: Install, verify and uninstall in a clean Alpine container
         run: |
           docker run --rm --privileged \
             -v "$PWD:/src:ro" \
             -e MTPROXY_ASSUME_YES=1 \
+            -e MTPROXY_ALLOW_UNTESTED_ALPINE=1 \
             -e MTPROXY_PORT=18443 \
             -e MTPROXY_STATS_PORT=12398 \
             -e MTPROXY_INTERNAL_IP=127.0.0.1 \
             -e MTPROXY_EXTERNAL_IP=127.0.0.1 \
             -e MTPROXY_WAIT_SECONDS=60 \
-            alpine:3.25 sh -ec '
+            alpine:${{ matrix.alpine }} sh -ec '
               apk add --no-cache openrc >/dev/null
               mkdir -p /run/openrc && echo default > /run/openrc/softlevel
               cp -a /src /root/mtproxy-test

@@ -41,6 +41,17 @@ confirm_yes() {
 	return 0
 }
 
+confirm_no() {
+	# 破坏性/未验证操作：只有明确输入 y 才算同意，回车默认为否。
+	printf '%s' "$1"
+	REPLY=""
+	read -r REPLY || true
+	case "$REPLY" in
+		y|Y|yes|YES) return 0 ;;
+	esac
+	return 1
+}
+
 OLD_SERVICE_RUNNING=0
 ROLLBACK_NEEDED=0
 
@@ -99,6 +110,7 @@ usage() {
   MTPROXY_STATS_PORT    本机 stats 端口，默认 2398
   MTPROXY_WAIT_SECONDS  启动后等待 stats 的秒数，默认 45
   MTPROXY_ASSUME_YES=1  非交互确认；同时须设置 PORT / INTERNAL_IP / EXTERNAL_IP
+  MTPROXY_ALLOW_UNTESTED_ALPINE=1  允许在 3.22-3.25 之外的 Alpine 上尝试
 EOF
 }
 
@@ -118,7 +130,29 @@ if [ ! -t 0 ] && [ "${MTPROXY_ASSUME_YES:-0}" != 1 ]; then
 fi
 
 [ -r /etc/alpine-release ] || fail "此脚本只支持 Alpine Linux（找不到 /etc/alpine-release）。"
-ok "Alpine $(cat /etc/alpine-release)"
+ALPINE_VERSION=$(tr -d '\r\n' < /etc/alpine-release)
+ALPINE_MM=$(printf '%s' "$ALPINE_VERSION" | sed -n 's/^\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1.\2/p')
+[ -n "$ALPINE_MM" ] || ALPINE_MM=unknown
+ok "Alpine $ALPINE_VERSION"
+
+case "$ALPINE_MM" in
+	3.22|3.23|3.24|3.25)
+		ok "Alpine $ALPINE_MM 在已测试支持范围内"
+		;;
+	*)
+		warn "Alpine $ALPINE_VERSION 不在已测试范围（3.22-3.25）：软件包名称、编译器或 apk 命令可能有变化，脚本会尝试但无法保证成功。"
+		if [ "${MTPROXY_ALLOW_UNTESTED_ALPINE:-0}" = 1 ]; then
+			warn "已设置 MTPROXY_ALLOW_UNTESTED_ALPINE=1，继续尝试。"
+		elif [ "${MTPROXY_ASSUME_YES:-0}" = 1 ]; then
+			fail "非交互模式在未测试的 Alpine 上需要设置 MTPROXY_ALLOW_UNTESTED_ALPINE=1。"
+		elif confirm_no "仍要在此未验证的 Alpine 版本上继续吗？[y/N] "; then
+			warn "继续尝试未验证版本……"
+		else
+			echo "已取消。请使用 Alpine 3.22-3.25，或升级到已测试版本。"
+			exit 0
+		fi
+		;;
+esac
 
 case "$(uname -m)" in
 	x86_64|amd64) ;;

@@ -176,10 +176,19 @@ done
 # ---------------------------------------------------------------------------
 # 4. 软件包：只碰安装器清单里的；共享的逐个询问
 # ---------------------------------------------------------------------------
-# 读取反向依赖（格式：name-version）。--legacy-info + --quiet 只输出名称行。
+# apk-tools 3.x 新增了 --legacy-info；Alpine 3.22 及更早的 apk-tools 2.x
+# 不认识该选项，要退回 apk --quiet info --rdepends（两者输出同样是一行一个包）。
+APK_INFO_LEGACY=0
+if apk --legacy-info --version >/dev/null 2>&1; then
+	APK_INFO_LEGACY=1
+fi
+
 apk_rdeps() {
-	apk --legacy-info --quiet info --rdepends "$1" 2>/dev/null \
-		| sed -e '/^[[:space:]]*$/d' -e '/ is required by:$/d' -e '/^WARNING:/d'
+	if [ "$APK_INFO_LEGACY" = 1 ]; then
+		apk --legacy-info --quiet info --rdepends "$1" 2>/dev/null
+	else
+		apk --quiet info --rdepends "$1" 2>/dev/null
+	fi | sed -e '/^[[:space:]]*$/d' -e '/ is required by:$/d' -e '/^WARNING:/d'
 }
 
 if [ -z "$INSTALLED_CANDIDATES" ]; then
