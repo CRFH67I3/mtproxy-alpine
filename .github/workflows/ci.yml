@@ -109,6 +109,14 @@ jobs:
               test -s /var/lib/mtproxy/installer-packages
               command -v qrencode >/dev/null
 
+              # Exercise the reverse-dependency query used by uninstall.sh on
+              # both apk-tools 3.x (legacy-info) and apk-tools 2.x (plain info).
+              if apk --legacy-info --version >/dev/null 2>&1; then
+                apk --legacy-info --quiet info --rdepends musl | grep -q .
+              else
+                apk --quiet info --rdepends musl | grep -q .
+              fi
+
               sh uninstall.sh --yes
               test ! -e /etc/init.d/mtproxy
               test ! -e /etc/conf.d/mtproxy
