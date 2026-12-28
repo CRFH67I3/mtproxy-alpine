@@ -98,6 +98,11 @@ git clone https://github.com/CRFH67I3/mtproxy-alpine.git /opt/mtproxy-src
 sh /opt/mtproxy-src/install.sh
 ```
 
+Tested on Alpine 3.22-3.25 (x86_64). On any other Alpine release the installer
+warns and asks to confirm; for unattended use set
+`MTPROXY_ALLOW_UNTESTED_ALPINE=1` to allow an untested release. The uninstaller
+also handles the apk-tools 2.x reverse-dependency query used by older releases.
+
 The script checks the environment, asks for the MTProxy client port, installs
 the build dependencies, builds the pinned MTProxy commit, installs and starts
 the OpenRC service, then prints the `tg://` link and a terminal QR code.

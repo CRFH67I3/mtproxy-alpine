@@ -90,6 +90,10 @@ git clone https://github.com/CRFH67I3/mtproxy-alpine.git /opt/mtproxy-src
 sh /opt/mtproxy-src/install.sh
 ```
 
+已在 Alpine 3.22–3.25（x86_64）上测试。其它 Alpine 版本会给出警告并要求确认；
+非交互使用请设置 `MTPROXY_ALLOW_UNTESTED_ALPINE=1` 才允许在未测试版本上尝试。
+卸载脚本也兼容旧发行版所用的 apk-tools 2.x 反向依赖查询。
+
 脚本会检查环境并询问 MTProxy 客户端端口，安装依赖、编译固定 commit 的 MTProxy、
 安装并启动 OpenRC 服务，最后输出 `tg://` 链接和终端二维码。端口被占用、无法访问
 Telegram、编译失败或服务启动失败等情况会给出对应的提示。也可以用
