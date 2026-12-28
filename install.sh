@@ -515,7 +515,7 @@ fi
 
 ready=$(awk -F '\t' '$1 == "total_ready_targets" { print $2 }' "$WORKDIR/stats" 2>/dev/null || true)
 if [ -z "$ready" ] || [ "$ready" = 0 ]; then
-	warn "total_ready_targets 还是 0：可能刚启动还没连上 Telegram 核心，稍等几秒再 curl $STATS_URL | grep total_ready_targets；一直为 0 请检查出网/DNS。"
+	warn "提示：total_ready_targets 当前为 0（部分网络环境如 CI 中即使代理可用也可能为 0）。请用 Telegram 实际连接验证；若连不上，再检查出网/DNS。"
 fi
 
 # ---------------------------------------------------------------------------
