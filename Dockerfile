@@ -9,7 +9,7 @@ ARG MTPROXY_REF=master
 COPY ./patches /mtproxy/patches
 
 RUN apk add --no-cache --virtual .build-deps \
-      git make gcc musl-dev linux-headers openssl-dev zlib-dev \
+      git patch make gcc musl-dev linux-headers openssl-dev zlib-dev \
     && git clone --depth 1 --branch "${MTPROXY_REF}" https://github.com/TelegramMessenger/MTProxy.git /mtproxy/sources \
     && cd /mtproxy/sources \
     && patch -p0 -i /mtproxy/patches/randr_compat.patch \

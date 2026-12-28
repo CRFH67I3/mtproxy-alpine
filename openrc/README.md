@@ -23,7 +23,7 @@ Build it the same way as the Dockerfile does (Alpine 3.25, OpenSSL 3.5, current
 `TelegramMessenger/MTProxy` master):
 
 ```sh
-apk add --no-cache git make gcc musl-dev linux-headers openssl-dev zlib-dev
+apk add --no-cache git patch make gcc musl-dev linux-headers openssl-dev zlib-dev
 git clone --depth 1 https://github.com/TelegramMessenger/MTProxy.git /tmp/MTProxy
 cd /tmp/MTProxy
 patch -p0 -i /path/to/mtproxy-alpine/patches/randr_compat.patch
