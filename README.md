@@ -79,9 +79,9 @@ this endpoint is available only from localhost: depending on your
 configuration, you may need to collect the statistics with docker
 exec mtproto-proxy curl http://localhost:2398/stats.
 
-- `ready_targets`: number of Telegram core servers the proxy will try to connect to.
-- `active_targets`: number of Telegram core servers the proxy is actually connected to.
-  Should be equal to ready_targets.
+- `total_ready_targets`: number of Telegram core servers the proxy will try to connect to.
+- `total_declared_targets`: number of Telegram core servers the proxy is actually connected to.
+  Should be equal to total_ready_targets.
 - `total_special_connections`: number of inbound client connections
 - `total_max_special_connections`: the upper limit on inbound connections.
   Is equal to 60000 multiplied by worker count.

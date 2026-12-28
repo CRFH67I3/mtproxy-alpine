@@ -25,6 +25,13 @@ ok()   { printf '[OK] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
 fail() { printf '\n[失败] %s\n' "$*" >&2; exit 1; }
 
+case "$WAIT_SECONDS" in
+	''|*[!0-9]*) WAIT_SECONDS=45 ;;
+esac
+if [ "$WAIT_SECONDS" -lt 1 ]; then
+	WAIT_SECONDS=45
+fi
+
 usage() {
 	cat <<'EOF'
 用法：sh install.sh
@@ -37,6 +44,7 @@ usage() {
   MTPROXY_PORT          客户端端口；设置后不再询问
   MTPROXY_INTERNAL_IP   网卡 IP；为空时自动探测
   MTPROXY_EXTERNAL_IP   公网 IP；为空时自动探测
+  MTPROXY_STATS_PORT    本机 stats 端口，默认 2398
   MTPROXY_WAIT_SECONDS  启动后等待 stats 的秒数，默认 45
 EOF
 }
@@ -284,7 +292,9 @@ ok "能访问 core.telegram.org"
 # ---------------------------------------------------------------------------
 WORKDIR=$(mktemp -d /tmp/mtproxy-install.XXXXXX) || fail "无法在 /tmp 创建临时目录。"
 cleanup() { rm -rf "$WORKDIR"; }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 info "克隆 TelegramMessenger/MTProxy 并编译（commit $MTPROXY_COMMIT）..."
 if ! git clone --quiet "$MTPROXY_GIT" "$WORKDIR/MTProxy"; then

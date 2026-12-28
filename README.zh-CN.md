@@ -73,8 +73,8 @@ MTProto 代理服务器通过 `http://localhost:2398/stats` 端点以制表符�
 请注意，该端点仅可从 localhost 访问：取决于你的配置，你可能需要用
 `docker exec mtproto-proxy curl http://localhost:2398/stats` 来收集统计数据。
 
-- `ready_targets`：代理将尝试连接的 Telegram 核心服务器数量。
-- `active_targets`：代理实际已连接的 Telegram 核心服务器数量。应等于 `ready_targets`。
+- `total_ready_targets`：代理将尝试连接的 Telegram 核心服务器数量。
+- `total_declared_targets`：代理实际已连接的 Telegram 核心服务器数量。应等于 `total_ready_targets`。
 - `total_special_connections`：入站客户端连接数
 - `total_max_special_connections`：入站连接上限，等于 60000 乘以 worker 数量。
 
