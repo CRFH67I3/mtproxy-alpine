@@ -81,7 +81,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        alpine: ["3.22", "3.23", "3.24", "3.25", "edge"]
+        include:
+          - alpine: "3.22"
+            allow_untested: "0"
+          - alpine: "3.23"
+            allow_untested: "0"
+          - alpine: "3.24"
+            allow_untested: "0"
+          - alpine: "3.25"
+            allow_untested: "0"
+          - alpine: edge
+            allow_untested: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -91,7 +101,7 @@ jobs:
           docker run --rm --privileged \
             -v "$PWD:/src:ro" \
             -e MTPROXY_ASSUME_YES=1 \
-            -e MTPROXY_ALLOW_UNTESTED_ALPINE=1 \
+            -e MTPROXY_ALLOW_UNTESTED_ALPINE=${{ matrix.allow_untested }} \
             -e MTPROXY_PORT=18443 \
             -e MTPROXY_STATS_PORT=12398 \
             -e MTPROXY_INTERNAL_IP=127.0.0.1 \
