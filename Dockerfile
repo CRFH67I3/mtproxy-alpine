@@ -13,6 +13,7 @@ RUN apk add --no-cache --virtual .build-deps \
     && git clone --depth 1 --branch "${MTPROXY_REF}" https://github.com/TelegramMessenger/MTProxy.git /mtproxy/sources \
     && cd /mtproxy/sources \
     && patch -p0 -i /mtproxy/patches/randr_compat.patch \
+    && patch -p0 -i /mtproxy/patches/gcc15_connect_cast.patch \
     && make -j"$(nproc)" \
     && install -D -m 0755 objs/bin/mtproto-proxy /mtproxy/mtproto-proxy
 

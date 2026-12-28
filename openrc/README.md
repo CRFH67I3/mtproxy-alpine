@@ -27,12 +27,15 @@ apk add --no-cache git patch make gcc musl-dev linux-headers openssl-dev zlib-de
 git clone --depth 1 https://github.com/TelegramMessenger/MTProxy.git /tmp/MTProxy
 cd /tmp/MTProxy
 patch -p0 -i /path/to/mtproxy-alpine/patches/randr_compat.patch
+patch -p0 -i /path/to/mtproxy-alpine/patches/gcc15_connect_cast.patch
 make -j"$(nproc)"
 install -D -m 0755 objs/bin/mtproto-proxy /opt/mtproxy/mtproto-proxy
 ```
 
 `randr_compat.patch` supplies the two musl compatibility pieces the upstream
 source assumes from glibc: `<execinfo.h>`/`backtrace()` and `drand48_r()`.
+`gcc15_connect_cast.patch` adds the `struct sockaddr *` casts that GCC 15
+(Alpine 3.25) requires for the two `connect()` calls.
 The same steps are used by the top-level Dockerfile and the CI workflow.
 
 Then, from this `openrc/` directory:
