@@ -1,5 +1,7 @@
 # MTProxy-alpine
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 Telegram Messenger MTProto zero-configuration proxy server.
 
 The Telegram Messenger MTProto proxy is a zero-configuration container
