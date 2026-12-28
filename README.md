@@ -2,6 +2,9 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> **On an Alpine host and not using Docker?** Skip the Docker quick reference
+> below and see the [one-click installer](#one-click-install-alpine-host-openrc).
+
 Telegram Messenger MTProto zero-configuration proxy server.
 
 The Telegram Messenger MTProto proxy is a zero-configuration container
@@ -108,6 +111,20 @@ endpoints), then asks you to confirm them; if detection fails, it prompts for
 manual input. Override them with `MTPROXY_INTERNAL_IP=...` and
 `MTPROXY_EXTERNAL_IP=...`.
 
+For unattended installs set `MTPROXY_ASSUME_YES=1` together with
+`MTPROXY_PORT`, `MTPROXY_INTERNAL_IP` and `MTPROXY_EXTERNAL_IP`.
+
+To uninstall:
+
+```sh
+sh /opt/mtproxy-src/uninstall.sh
+```
+
+The uninstaller stops and removes the service, files, state, logs and the
+installer's package manifest. It only removes packages recorded by `install.sh`;
+if another installed package still depends on one, it lists those dependents
+and asks before removing it (default: keep). `--yes` skips all prompts.
+
 ## Running without Docker (Alpine OpenRC)
 
 To run `mtproto-proxy` directly on an Alpine host instead of Docker, use the
@@ -132,3 +149,10 @@ docker build -t mtproxy-alpine:latest .
 To upgrade MTProxy, change `MTPROXY_REF` to a newer upstream commit, rebuild
 and re-test (the patches may need a refresh). The upstream Makefile hardcodes
 x86-only flags (`-march=core2 -mpclmul -mssse3`), so this build targets x86_64.
+
+## License
+
+The original mtproxy-alpine code is MIT-licensed (see [LICENSE](LICENSE)).
+The patches include third-party code under GPL-2.0-or-later /
+LGPL-2.1-or-later; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and
+[LICENSES/](LICENSES/).

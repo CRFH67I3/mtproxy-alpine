@@ -79,5 +79,45 @@ jobs:
             sh -n openrc/etc/init.d/mtproxy
             sh -n bin/mtproxy.sh
             sh -n install.sh
+            sh -n uninstall.sh
             echo "shell syntax OK"
           '
+
+  installer-e2e:
+    name: One-click install + uninstall on Alpine 3.25 (no Dockerfile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install, verify and uninstall in a clean Alpine 3.25 container
+        run: |
+          docker run --rm --privileged \
+            -v "$PWD:/src:ro" \
+            -e MTPROXY_ASSUME_YES=1 \
+            -e MTPROXY_PORT=18443 \
+            -e MTPROXY_STATS_PORT=12398 \
+            -e MTPROXY_INTERNAL_IP=127.0.0.1 \
+            -e MTPROXY_EXTERNAL_IP=127.0.0.1 \
+            -e MTPROXY_WAIT_SECONDS=60 \
+            alpine:3.25 sh -ec '
+              apk add --no-cache openrc >/dev/null
+              mkdir -p /run/openrc && echo default > /run/openrc/softlevel
+              cp -a /src /root/mtproxy-test
+              cd /root/mtproxy-test
+
+              sh install.sh
+              curl -fsS http://127.0.0.1:12398/stats | grep -q "^version"
+              test -s /var/lib/mtproxy/secret
+              test -s /var/lib/mtproxy/installer-packages
+              command -v qrencode >/dev/null
+
+              sh uninstall.sh --yes
+              test ! -e /etc/init.d/mtproxy
+              test ! -e /etc/conf.d/mtproxy
+              test ! -e /opt/mtproxy
+              test ! -e /var/lib/mtproxy
+              test ! -e /root/mtproxy-test
+              echo "installer e2e OK"
+            '

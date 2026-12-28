@@ -2,6 +2,9 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> **就在 Alpine 主机上、不用 Docker？** 可以跳过下面的 Docker 快速开始，直接看
+> [一键安装](#一键安装alpine-主机openrc不使用-docker)。
+
 Telegram Messenger MTProto 零配置代理服务器。
 
 Telegram Messenger MTProto 代理是一个零配置容器，可自动搭建支持 Telegram 原生 MTProto 的代理服务器。
@@ -97,6 +100,19 @@ Telegram、编译失败或服务启动失败等情况会给出对应的提示。
 让你确认；探测失败会提示手动输入。也可用 `MTPROXY_INTERNAL_IP=...` 和
 `MTPROXY_EXTERNAL_IP=...` 手动指定。
 
+无人值守安装请同时设置 `MTPROXY_ASSUME_YES=1`、`MTPROXY_PORT`、
+`MTPROXY_INTERNAL_IP` 和 `MTPROXY_EXTERNAL_IP`。
+
+卸载：
+
+```sh
+sh /opt/mtproxy-src/uninstall.sh
+```
+
+卸载脚本会停止并删除 mtproxy 服务、文件、状态、日志和安装器记录的软件包清单。
+它只卸载 `install.sh` 记录的软件包；如果某个软件包还被其它已安装软件包依赖，
+会列出依赖者、说明原因并询问（默认保留）。`--yes` 跳过所有确认。
+
 ## 不使用 Docker 运行（Alpine OpenRC）
 
 如果要在 Alpine 主机上直接运行 `mtproto-proxy` 而不是使用 Docker，请使用
@@ -121,3 +137,9 @@ docker build -t mtproxy-alpine:latest .
 要升级 MTProxy，请把 `MTPROXY_REF` 改为更新的上游提交，重新构建并重新测试
 （补丁可能需要刷新）。上游 Makefile 硬编码了仅适用于 x86 的编译选项
 （`-march=core2 -mpclmul -mssse3`），因此此构建面向 x86_64。
+
+## 许可证
+
+原 mtproxy-alpine 代码使用 MIT 许可证（见 [LICENSE](LICENSE)）。
+补丁包含 GPL-2.0-or-later / LGPL-2.1-or-later 的第三方代码；
+见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [LICENSES/](LICENSES/)。

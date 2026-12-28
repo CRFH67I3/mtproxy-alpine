@@ -1,4 +1,5 @@
 #!/sbin/openrc-run
+# shellcheck disable=SC2034  # OpenRC reads these variables from the sourced script
 # /etc/init.d/mtproxy
 #
 # OpenRC service for a source-built Telegram MTProxy

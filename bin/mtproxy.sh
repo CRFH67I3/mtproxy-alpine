@@ -1,5 +1,5 @@
 #!/bin/sh
-if [ ! -z "$DEBUG" ]; then set -x; fi
+if [ -n "$DEBUG" ]; then set -x; fi
 mkdir /data 2>/dev/null >/dev/null
 
 if [ -z "$WORKERS" ]; then
@@ -23,7 +23,7 @@ echo "#### Telegram Proxy"
 echo "####"
 echo
 SECRET_CMD=""
-if [ ! -z "$SECRET" ]; then
+if [ -n "$SECRET" ]; then
   echo "[+] Using the explicitly passed secret: '$SECRET'."
 elif [ -f /data/secret ]; then
   SECRET="$(cat /data/secret)"
@@ -40,7 +40,7 @@ else
 
   echo "[+] No secret passed. Will generate $SECRET_COUNT random ones."
   SECRET="$(dd if=/dev/urandom bs=16 count=1 2>&1 | od -tx1  | head -n1 | tail -c +9 | tr -d ' ')"
-  for pass in $(seq 2 $SECRET_COUNT); do
+  for _ in $(seq 2 "$SECRET_COUNT"); do
     SECRET="$SECRET,$(dd if=/dev/urandom bs=16 count=1 2>&1 | od -tx1  | head -n1 | tail -c +9 | tr -d ' ')"
   done
 fi
@@ -55,7 +55,7 @@ else
   exit 1
 fi
 
-if [ ! -z "$TAG" ]; then
+if [ -n "$TAG" ]; then
   echo "[+] Using the explicitly passed tag: '$TAG'."
 fi
 
@@ -98,7 +98,7 @@ if [ ! -s "${REMOTE_SECRET}.tmp" ]; then
 fi
 mv -f "${REMOTE_SECRET}.tmp" "${REMOTE_SECRET}"
 
-if [ ! -z "$EXTERNAL_IP" ]; then
+if [ -n "$EXTERNAL_IP" ]; then
   echo "[+] Using the explicitly passed external IP: ${EXTERNAL_IP}."
 else
   EXTERNAL_IP="$(curl -fsS -4 --connect-timeout 10 --max-time 30 "https://digitalresistance.dog/myIp" 2>/dev/null || true)"
@@ -110,7 +110,7 @@ else
   fi
 fi
 
-if [ ! -z "$INTERNAL_IP" ]; then
+if [ -n "$INTERNAL_IP" ]; then
   echo "[+] Using the explicitly passed internal IP: ${INTERNAL_IP}."
 else
   INTERNAL_IP="$(ip -4 route get 8.8.8.8 2>/dev/null \
@@ -130,17 +130,18 @@ fi
 
 echo "[*] Final configuration:"
 I=1
-echo "$SECRET" | tr ',' '\n' | while read S; do
+echo "$SECRET" | tr ',' '\n' | while IFS= read -r S; do
   echo "[*]   Secret $I: $S"
   echo "[*]   tg:// link for secret $I auto configuration: tg://proxy?server=${EXTERNAL_IP}&port=${HTTP_PORT}&secret=${S}"
   echo "[*]   t.me link for secret $I: https://t.me/proxy?server=${EXTERNAL_IP}&port=${HTTP_PORT}&secret=${S}"
-  I=$(($I+1))
+  I=$((I + 1))
 done
 
-[ ! -z "$TAG" ] && echo "[*]   Tag: $TAG" || echo "[*]   Tag: no tag"
+[ -n "$TAG" ] && echo "[*]   Tag: $TAG" || echo "[*]   Tag: no tag"
 echo "[*]   External IP: ${EXTERNAL_IP}"
 echo
 echo '[+] Starting proxy...'
 sleep 1
 
-exec /mtproxy/mtproto-proxy "$@" --port ${STATISTICS_PORT} --http-ports ${HTTP_PORT} --aes-pwd ${REMOTE_SECRET} --user "${RUN_USER}" ${REMOTE_CONFIG} --nat-info "$INTERNAL_IP:$EXTERNAL_IP" ${SECRET_CMD} ${TAG_CMD}
+# shellcheck disable=SC2086  # SECRET_CMD / TAG_CMD intentionally expand to extra arguments
+exec /mtproxy/mtproto-proxy "$@" --port "${STATISTICS_PORT}" --http-ports "${HTTP_PORT}" --aes-pwd "${REMOTE_SECRET}" --user "${RUN_USER}" "${REMOTE_CONFIG}" --nat-info "$INTERNAL_IP:$EXTERNAL_IP" ${SECRET_CMD} ${TAG_CMD}

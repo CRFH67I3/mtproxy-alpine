@@ -9,7 +9,7 @@
 
 set -u
 
-REPO_URL="${MTPROXY_REPO_URL:-https://github.com/CRFH67I3/mtproxy-alpine.git}"
+REPO_URL="https://github.com/CRFH67I3/mtproxy-alpine.git"
 MTPROXY_GIT="${MTPROXY_UPSTREAM_URL:-https://github.com/TelegramMessenger/MTProxy.git}"
 MTPROXY_COMMIT="${MTPROXY_COMMIT:-96cfd2faeeb6f0c98a79b5d2c5f1dc94fdff3806}"
 
@@ -18,12 +18,64 @@ INITS=/etc/init.d/mtproxy
 BIN=/opt/mtproxy/mtproto-proxy
 STATE=/var/lib/mtproxy
 LOG=/var/log/mtproxy.log
+RUNSH=/opt/mtproxy/run.sh
+LOGROT=/etc/logrotate.d/mtproxy
+MANIFEST="$STATE/installer-packages"
 WAIT_SECONDS="${MTPROXY_WAIT_SECONDS:-45}"
 
 info() { printf '\n[i] %s\n' "$*"; }
 ok()   { printf '[OK] %s\n' "$*"; }
 warn() { printf '[!] %s\n' "$*" >&2; }
 fail() { printf '\n[失败] %s\n' "$*" >&2; exit 1; }
+
+confirm_yes() {
+	if [ "${MTPROXY_ASSUME_YES:-0}" = 1 ]; then
+		return 0
+	fi
+	printf '%s' "$1"
+	REPLY=""
+	read -r REPLY || true
+	case "$REPLY" in
+		n|N|no|NO) return 1 ;;
+	esac
+	return 0
+}
+
+OLD_SERVICE_RUNNING=0
+ROLLBACK_NEEDED=0
+
+save_old() {
+	if [ -e "$1" ]; then
+		cp -p "$1" "$2" || fail "备份旧文件 $1 失败。"
+	fi
+}
+
+restore_old() {
+	if [ -e "$1" ]; then
+		cp -p "$1" "$2" || warn "恢复 $2 失败，请手动检查。"
+	else
+		rm -f "$2" 2>/dev/null || warn "清理 $2 失败，请手动检查。"
+	fi
+}
+
+rollback_install() {
+	[ "$ROLLBACK_NEEDED" = 1 ] || return 0
+	ROLLBACK_NEEDED=0
+	warn "安装未完成，正在恢复旧文件和旧服务..."
+	rc-service mtproxy stop >/dev/null 2>&1 || true
+	restore_old "$WORKDIR/old/mtproto-proxy" "$BIN"
+	restore_old "$WORKDIR/old/run.sh" "$RUNSH"
+	restore_old "$WORKDIR/old/init" "$INITS"
+	restore_old "$WORKDIR/old/conf" "$CONF"
+	restore_old "$WORKDIR/old/logrotate" "$LOGROT"
+	if [ "$OLD_SERVICE_RUNNING" = 1 ]; then
+		if rc-service mtproxy start >/dev/null 2>&1; then
+			ok "旧 mtproxy 服务已恢复。"
+		else
+			warn "旧 mtproxy 服务未能自动恢复，请手动执行 rc-service mtproxy start 并检查 $LOG。"
+		fi
+	fi
+}
 
 case "$WAIT_SECONDS" in
 	''|*[!0-9]*) WAIT_SECONDS=45 ;;
@@ -46,6 +98,7 @@ usage() {
   MTPROXY_EXTERNAL_IP   公网 IP；为空时自动探测
   MTPROXY_STATS_PORT    本机 stats 端口，默认 2398
   MTPROXY_WAIT_SECONDS  启动后等待 stats 的秒数，默认 45
+  MTPROXY_ASSUME_YES=1  非交互确认；同时须设置 PORT / INTERNAL_IP / EXTERNAL_IP
 EOF
 }
 
@@ -60,6 +113,10 @@ if [ "$(id -u)" -ne 0 ]; then
 	fail "请用 root 运行（当前 uid=$(id -u)）。例如：su - 后执行 sh install.sh"
 fi
 
+if [ ! -t 0 ] && [ "${MTPROXY_ASSUME_YES:-0}" != 1 ]; then
+	fail "当前 stdin 不是终端（非交互运行）。为避免把空输入当成默认同意，请从终端执行；无人值守请设 MTPROXY_ASSUME_YES=1 并同时设置 MTPROXY_PORT、MTPROXY_INTERNAL_IP、MTPROXY_EXTERNAL_IP。"
+fi
+
 [ -r /etc/alpine-release ] || fail "此脚本只支持 Alpine Linux（找不到 /etc/alpine-release）。"
 ok "Alpine $(cat /etc/alpine-release)"
 
@@ -69,10 +126,11 @@ case "$(uname -m)" in
 esac
 ok "架构 x86_64"
 
-command -v rc-service >/dev/null 2>&1 && command -v rc-update >/dev/null 2>&1 \
-	|| fail "找不到 rc-service / rc-update：当前系统不是 OpenRC（Alpine 默认是 OpenRC，请确认）。"
+if ! command -v rc-service >/dev/null 2>&1 || ! command -v rc-update >/dev/null 2>&1; then
+	fail "找不到 rc-service / rc-update：当前系统不是 OpenRC（Alpine 默认是 OpenRC，请确认）。"
+fi
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || fail "无法定位脚本所在目录。"
+SCRIPT_DIR=$(unset CDPATH; cd -- "$(dirname -- "$0")" && pwd) || fail "无法定位脚本所在目录。"
 if [ ! -r "$SCRIPT_DIR/patches/randr_compat.patch" ] || [ ! -r "$SCRIPT_DIR/openrc/etc/init.d/mtproxy" ]; then
 	fail "请在 mtproxy-alpine 仓库根目录执行本脚本：git clone $REPO_URL /opt/mtproxy-src && sh /opt/mtproxy-src/install.sh"
 fi
@@ -81,7 +139,12 @@ fi
 # 1. 依赖
 # ---------------------------------------------------------------------------
 info "检查并安装依赖（apk）..."
+WORLD_BEFORE=$(mktemp /tmp/mtproxy-world.XXXXXX) || fail "无法创建临时文件。"
+if [ -f /etc/apk/world ]; then
+	cp /etc/apk/world "$WORLD_BEFORE" || fail "无法读取 /etc/apk/world。"
+fi
 if ! apk add --no-cache git curl ca-certificates patch make gcc musl-dev linux-headers openssl-dev zlib-dev iproute2 logrotate >/dev/null 2>&1; then
+	rm -f "$WORLD_BEFORE"
 	fail "apk 安装依赖失败。请检查：/etc/apk/repositories、DNS、网络、磁盘空间（可手动执行 apk add git curl ca-certificates patch make gcc musl-dev linux-headers openssl-dev zlib-dev iproute2 logrotate 看报错）。"
 fi
 ok "编译/运行依赖已就绪"
@@ -90,6 +153,26 @@ ok "编译/运行依赖已就绪"
 if ! apk add --no-cache libqrencode-tools >/dev/null 2>&1; then
 	warn "libqrencode-tools 安装失败，最后将跳过终端二维码（链接仍会打印）。"
 fi
+
+# 记录本次 install.sh 新加入 /etc/apk/world 的软件包。uninstall.sh 只卸载
+# 这份清单里的包；之前就已安装的软件包不会被自动列入。
+NEW_MANIFEST="$WORLD_BEFORE.new"
+if [ -f /etc/apk/world ]; then
+	{
+		if [ -f "$MANIFEST" ]; then
+			cat "$MANIFEST"
+		fi
+		grep -Fxvf "$WORLD_BEFORE" /etc/apk/world 2>/dev/null || true
+	} | sed -e '/^[[:space:]]*$/d' -e '/^[[:space:]]*#/d' | sort -u > "$NEW_MANIFEST" || {
+		rm -f "$WORLD_BEFORE" "$NEW_MANIFEST"
+		fail "无法生成软件包清单 $MANIFEST。"
+	}
+	mkdir -p "$STATE" || fail "无法创建状态目录 $STATE。"
+	chmod 700 "$STATE" 2>/dev/null || true
+	mv -f "$NEW_MANIFEST" "$MANIFEST" || fail "无法写入软件包清单 $MANIFEST。"
+	chmod 600 "$MANIFEST" 2>/dev/null || true
+fi
+rm -f "$WORLD_BEFORE"
 
 # ---------------------------------------------------------------------------
 # 2. 已有安装的信息（用于默认值和备份）
@@ -118,17 +201,15 @@ if [ -f "$CONF" ]; then
 	OLD_INTERNAL_IP=$(conf_get INTERNAL_IP)
 	OLD_STATS_PORT=$(conf_get STATISTICS_PORT)
 	info "检测到已有配置：$CONF（当前 HTTP_PORT=$OLD_PORT）"
-	printf '继续将备份旧配置并重新安装/更新，是否继续？[Y/n] '
-	REPLY=""
-	read -r REPLY || true
-	case "$REPLY" in
-		n|N|no|NO) echo "已取消。"; exit 0 ;;
-	esac
+	if ! confirm_yes '继续将备份旧配置并重新安装/更新，是否继续？[Y/n] '; then
+		echo "已取消。"
+		exit 0
+	fi
 fi
 
-if [ -f "$INITS" ] || [ -f "$CONF" ]; then
-	rc-service mtproxy stop >/dev/null 2>&1 || true
-	sleep 1
+OLD_SERVICE_RUNNING=0
+if [ -f "$INITS" ] && rc-service mtproxy status >/dev/null 2>&1; then
+	OLD_SERVICE_RUNNING=1
 fi
 
 # ---------------------------------------------------------------------------
@@ -163,6 +244,9 @@ while :; do
 	if [ -n "${MTPROXY_PORT:-}" ] && [ -z "$PORT" ]; then
 		CANDIDATE="$MTPROXY_PORT"
 	else
+		if [ "${MTPROXY_ASSUME_YES:-0}" = 1 ]; then
+			fail "非交互模式（MTPROXY_ASSUME_YES=1）必须设置 MTPROXY_PORT。"
+		fi
 		printf '\n请输入 MTProxy 客户端端口（1-65535，直接回车用 %s）: ' "$DEFAULT_PORT"
 		CANDIDATE=""
 		read -r CANDIDATE || true
@@ -181,11 +265,15 @@ while :; do
 		continue
 	fi
 	if port_in_use "$CANDIDATE"; then
-		warn "端口 $CANDIDATE 已被占用，占用者（ss -ltnp）："
-		port_owner "$CANDIDATE" >&2 || true
-		warn "请换一个端口（例如 $DEFAULT_PORT，直接回车会用默认值）。"
-		[ -n "${MTPROXY_PORT:-}" ] && fail "MTPROXY_PORT=$MTPROXY_PORT 已被占用。"
-		continue
+		if [ "$OLD_SERVICE_RUNNING" = 1 ] && [ "$CANDIDATE" = "$OLD_PORT" ]; then
+			ok "端口 $CANDIDATE 目前由旧的 mtproxy 使用，构建完成后会停旧服务并复用。"
+		else
+			warn "端口 $CANDIDATE 已被占用，占用者（ss -ltnp）："
+			port_owner "$CANDIDATE" >&2 || true
+			warn "请换一个端口（例如 $DEFAULT_PORT，直接回车会用默认值）。"
+			[ -n "${MTPROXY_PORT:-}" ] && fail "MTPROXY_PORT=$MTPROXY_PORT 已被占用。"
+			continue
+		fi
 	fi
 	PORT="$CANDIDATE"
 	break
@@ -198,7 +286,14 @@ if [ "$STATS_PORT" -lt 1 ] || [ "$STATS_PORT" -gt 65535 ]; then
 	warn "MTPROXY_STATS_PORT 无效，改用 2398。"
 	STATS_PORT=2398
 fi
-if port_in_use "$STATS_PORT" || [ "$STATS_PORT" = "$PORT" ]; then
+STATS_IN_USE=0
+if port_in_use "$STATS_PORT"; then
+	STATS_IN_USE=1
+	if [ "$OLD_SERVICE_RUNNING" = 1 ] && [ "$STATS_PORT" = "$OLD_STATS_PORT" ]; then
+		STATS_IN_USE=0
+	fi
+fi
+if [ "$STATS_IN_USE" = 1 ] || [ "$STATS_PORT" = "$PORT" ]; then
 	NEW_STATS="$STATS_PORT"
 	if [ "$NEW_STATS" = "$PORT" ]; then
 		NEW_STATS=$((NEW_STATS + 1))
@@ -246,12 +341,11 @@ INTERNAL_IP="${MTPROXY_INTERNAL_IP:-${OLD_INTERNAL_IP:-$(detect_internal_ip || t
 EXTERNAL_IP="${MTPROXY_EXTERNAL_IP:-${OLD_EXTERNAL_IP:-$(detect_external_ip || true)}}"
 
 if [ -n "$INTERNAL_IP" ] && [ -n "$EXTERNAL_IP" ] && is_ipv4 "$INTERNAL_IP" && is_ipv4 "$EXTERNAL_IP"; then
-	printf '\n探测到 INTERNAL_IP=%s  EXTERNAL_IP=%s\n是否使用这两个 IP？[Y/n] ' "$INTERNAL_IP" "$EXTERNAL_IP"
-	REPLY=""
-	read -r REPLY || true
-	case "$REPLY" in
-		n|N|no|NO) INTERNAL_IP=""; EXTERNAL_IP="" ;;
-	esac
+	printf '\n探测到 INTERNAL_IP=%s  EXTERNAL_IP=%s\n' "$INTERNAL_IP" "$EXTERNAL_IP"
+	if ! confirm_yes '是否使用这两个 IP？[Y/n] '; then
+		INTERNAL_IP=""
+		EXTERNAL_IP=""
+	fi
 else
 	warn "未能自动确定 IP（内网探测=${INTERNAL_IP:-无}，公网探测=${EXTERNAL_IP:-无}）。"
 	INTERNAL_IP=""
@@ -259,6 +353,9 @@ else
 fi
 
 if ! is_ipv4 "${INTERNAL_IP:-}"; then
+	if [ "${MTPROXY_ASSUME_YES:-0}" = 1 ]; then
+		fail "无法自动确定有效的 INTERNAL_IP；非交互模式请设置 MTPROXY_INTERNAL_IP（可用 ip -4 addr show scope global 查看）。"
+	fi
 	while :; do
 		printf '\n请输入 INTERNAL_IP（运行 ip -4 addr show scope global 看到的网卡地址）: '
 		read -r INTERNAL_IP || true
@@ -267,6 +364,9 @@ if ! is_ipv4 "${INTERNAL_IP:-}"; then
 	done
 fi
 if ! is_ipv4 "${EXTERNAL_IP:-}"; then
+	if [ "${MTPROXY_ASSUME_YES:-0}" = 1 ]; then
+		fail "无法自动确定有效的 EXTERNAL_IP；非交互模式请设置 MTPROXY_EXTERNAL_IP（云控制台的公网 IPv4）。"
+	fi
 	while :; do
 		printf '\n请输入 EXTERNAL_IP（云控制台看到的公网 IPv4）: '
 		read -r EXTERNAL_IP || true
@@ -291,7 +391,10 @@ ok "能访问 core.telegram.org"
 # 6. 编译固定 commit 的 mtproxy
 # ---------------------------------------------------------------------------
 WORKDIR=$(mktemp -d /tmp/mtproxy-install.XXXXXX) || fail "无法在 /tmp 创建临时目录。"
-cleanup() { rm -rf "$WORKDIR"; }
+cleanup() {
+	rollback_install
+	rm -rf "$WORKDIR"
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -324,8 +427,12 @@ ok "mtproto-proxy 编译完成"
 # 7. 安装文件、备份并生成配置
 # ---------------------------------------------------------------------------
 info "安装 mtproto-proxy 和 OpenRC 文件..."
-install -D -m 0755 "$WORKDIR/MTProxy/objs/bin/mtproto-proxy" "$BIN" || fail "安装 $BIN 失败。"
-[ -x "$BIN" ] || fail "$BIN 不可执行。"
+mkdir -p "$WORKDIR/old" || fail "无法创建回滚备份目录。"
+save_old "$BIN" "$WORKDIR/old/mtproto-proxy"
+save_old "$RUNSH" "$WORKDIR/old/run.sh"
+save_old "$INITS" "$WORKDIR/old/init"
+save_old "$CONF" "$WORKDIR/old/conf"
+save_old "$LOGROT" "$WORKDIR/old/logrotate"
 
 if [ "$CONF_EXISTED" = 1 ]; then
 	BACKUP="$CONF.bak.$(date +%Y%m%d-%H%M%S)"
@@ -333,9 +440,18 @@ if [ "$CONF_EXISTED" = 1 ]; then
 	ok "旧配置已备份到 $BACKUP"
 fi
 
-install -D -m 0755 "$SCRIPT_DIR/openrc/opt/mtproxy/run.sh" /opt/mtproxy/run.sh || fail "安装 run.sh 失败。"
+if [ -f "$INITS" ] || [ -f "$CONF" ] || [ "$OLD_SERVICE_RUNNING" = 1 ]; then
+	info "停止旧 mtproxy 服务..."
+	rc-service mtproxy stop >/dev/null 2>&1 || true
+	sleep 1
+fi
+ROLLBACK_NEEDED=1
+
+install -D -m 0755 "$WORKDIR/MTProxy/objs/bin/mtproto-proxy" "$BIN" || fail "安装 $BIN 失败。"
+[ -x "$BIN" ] || fail "$BIN 不可执行。"
+install -D -m 0755 "$SCRIPT_DIR/openrc/opt/mtproxy/run.sh" "$RUNSH" || fail "安装 run.sh 失败。"
 install -D -m 0755 "$SCRIPT_DIR/openrc/etc/init.d/mtproxy" "$INITS" || fail "安装 init 脚本失败。"
-install -D -m 0644 "$SCRIPT_DIR/openrc/etc/logrotate.d/mtproxy" /etc/logrotate.d/mtproxy || warn "安装 logrotate 规则失败，已忽略。"
+install -D -m 0644 "$SCRIPT_DIR/openrc/etc/logrotate.d/mtproxy" "$LOGROT" || warn "安装 logrotate 规则失败，已忽略。"
 install -D -m 0644 "$SCRIPT_DIR/openrc/etc/conf.d/mtproxy" "$CONF" || fail "安装 conf.d 失败。"
 
 WORKERS="${OLD_WORKERS:-2}"
@@ -368,8 +484,7 @@ chmod 600 "$CONF" || true
 # ---------------------------------------------------------------------------
 # 8. 启动、等待 stats、给错误日志
 # ---------------------------------------------------------------------------
-info "启用并启动 mtproxy..."
-rc-update add mtproxy default >/dev/null 2>&1 || warn "rc-update add mtproxy default 失败，开机自启可能没设置。"
+info "启动 mtproxy..."
 if ! rc-service mtproxy start; then
 	warn "rc-service mtproxy start 返回失败。最近日志："
 	tail -n 50 "$LOG" 2>/dev/null >&2 || true
@@ -393,6 +508,10 @@ if [ "$waited" -ge "$WAIT_SECONDS" ]; then
 	fail "MTProxy 没有正常运行。按上面的日志定位；若看到 'Address already in use' 说明选的端口又被别的进程占用，请重新运行本脚本换端口。"
 fi
 ok "stats 端点已就绪：$STATS_URL"
+ROLLBACK_NEEDED=0
+if ! rc-update add mtproxy default >/dev/null 2>&1; then
+	warn "rc-update add mtproxy default 失败，开机自启可能没设置。"
+fi
 
 ready=$(awk -F '\t' '$1 == "total_ready_targets" { print $2 }' "$WORKDIR/stats" 2>/dev/null || true)
 if [ -z "$ready" ] || [ "$ready" = 0 ]; then
