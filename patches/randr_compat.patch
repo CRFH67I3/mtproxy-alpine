@@ -166,7 +166,7 @@ Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
 +    uint64_t result;
 +
 +    /* Initialize buffer, if not yet done.  */
-+    if (!buffer->__init == 0)
++    if (buffer->__init == 0)
 +    {
 +        buffer->__a = 0x5deece66dull;
 +        buffer->__c = 0xb;

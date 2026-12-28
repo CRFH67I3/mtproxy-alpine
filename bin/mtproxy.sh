@@ -1,7 +1,6 @@
 #!/bin/sh
 if [ ! -z "$DEBUG" ]; then set -x; fi
 mkdir /data 2>/dev/null >/dev/null
-RANDOM=$(printf "%d" "0x$(head -c4 /dev/urandom | od -t x1 -An | tr -d ' ')")
 
 if [ -z "$WORKERS" ]; then
   WORKERS=2
@@ -15,6 +14,10 @@ if [ -z "$HTTP_PORT" ]; then
   HTTP_PORT=443
 fi
 
+if [ -z "$RUN_USER" ]; then
+  RUN_USER=nobody
+fi
+
 echo "####"
 echo "#### Telegram Proxy"
 echo "####"
@@ -26,8 +29,8 @@ elif [ -f /data/secret ]; then
   SECRET="$(cat /data/secret)"
   echo "[+] Using the secret in /data/secret: '$SECRET'."
 else
-  if [[ ! -z "$SECRET_COUNT" ]]; then
-    if [[ "$SECRET_COUNT" -le 1 || "$SECRET_COUNT" -ge 16 ]]; then
+  if [ -n "$SECRET_COUNT" ]; then
+    if [ "$SECRET_COUNT" -lt 1 ] || [ "$SECRET_COUNT" -gt 16 ]; then
       echo "[F] Can generate between 1 and 16 secrets."
       exit 5
     fi
@@ -57,7 +60,7 @@ if [ ! -z "$TAG" ]; then
 fi
 
 TAG_CMD=""
-if [[ ! -z "$TAG" ]]; then
+if [ -n "$TAG" ]; then
   if echo "$TAG" | grep -qE '^[0-9a-fA-F]{32}$'; then
     TAG="$(echo "$TAG" | tr '[:upper:]' '[:lower:]')"
     TAG_CMD="-P $TAG"
@@ -68,22 +71,38 @@ if [[ ! -z "$TAG" ]]; then
 fi
 
 REMOTE_CONFIG=/data/proxy-multi.conf
-curl -fsS https://core.telegram.org/getProxyConfig -o ${REMOTE_CONFIG} || {
+if ! curl -fsS --connect-timeout 10 --max-time 60 -o "${REMOTE_CONFIG}.tmp" \
+	https://core.telegram.org/getProxyConfig; then
   echo '[F] Cannot download proxy configuration from Telegram servers.'
+  rm -f "${REMOTE_CONFIG}.tmp"
   exit 2
-}
+fi
+if [ ! -s "${REMOTE_CONFIG}.tmp" ]; then
+  echo '[F] Telegram returned an empty proxy configuration.'
+  rm -f "${REMOTE_CONFIG}.tmp"
+  exit 2
+fi
+mv -f "${REMOTE_CONFIG}.tmp" "${REMOTE_CONFIG}"
 
 REMOTE_SECRET=/data/proxy-secret
-curl -fsS https://core.telegram.org/getProxySecret -o ${REMOTE_SECRET} || {
+if ! curl -fsS --connect-timeout 10 --max-time 60 -o "${REMOTE_SECRET}.tmp" \
+	https://core.telegram.org/getProxySecret; then
   echo '[F] Cannot download proxy secret from Telegram servers.'
+  rm -f "${REMOTE_SECRET}.tmp"
   exit 5
-}
+fi
+if [ ! -s "${REMOTE_SECRET}.tmp" ]; then
+  echo '[F] Telegram returned an empty proxy secret.'
+  rm -f "${REMOTE_SECRET}.tmp"
+  exit 5
+fi
+mv -f "${REMOTE_SECRET}.tmp" "${REMOTE_SECRET}"
 
 if [ ! -z "$EXTERNAL_IP" ]; then
   echo "[+] Using the explicitly passed external IP: ${EXTERNAL_IP}."
 else
-  EXTERNAL_IP="$(curl -s -4 "https://digitalresistance.dog/myIp")"
-  if [[ -z "$EXTERNAL_IP" ]]; then
+  EXTERNAL_IP="$(curl -fsS -4 --connect-timeout 10 --max-time 30 "https://digitalresistance.dog/myIp" 2>/dev/null || true)"
+  if [ -z "$EXTERNAL_IP" ]; then
     echo "[F] Cannot determine external IP address."
     exit 3
   else
@@ -94,8 +113,14 @@ fi
 if [ ! -z "$INTERNAL_IP" ]; then
   echo "[+] Using the explicitly passed internal IP: ${INTERNAL_IP}."
 else
-  INTERNAL_IP="$(ip -4 route get 8.8.8.8 | grep '^8\.8\.8\.8\s' | grep -Eo 'src\s+\d+\.\d+\.\d+\.\d+' | awk '{print $2}')"
-  if [[ -z "$INTERNAL_IP" ]]; then
+  INTERNAL_IP="$(ip -4 route get 8.8.8.8 2>/dev/null \
+    | awk '/^8\.8\.8\.8/ {for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}' \
+    | head -n 1 || true)"
+  if [ -z "$INTERNAL_IP" ]; then
+    INTERNAL_IP="$(ip -4 -o addr show scope global 2>/dev/null \
+      | awk 'NR == 1 {split($4, a, "/"); print a[1]}' || true)"
+  fi
+  if [ -z "$INTERNAL_IP" ]; then
     echo "[F] Cannot determine internal IP address."
     exit 4
   else
@@ -118,4 +143,4 @@ echo
 echo '[+] Starting proxy...'
 sleep 1
 
-exec /mtproxy/mtproto-proxy "$@" --port  ${STATISTICS_PORT} --http-ports ${HTTP_PORT}  --aes-pwd ${REMOTE_SECRET} --user root ${REMOTE_CONFIG} --nat-info "$INTERNAL_IP:$EXTERNAL_IP" ${SECRET_CMD} ${TAG_CMD}
+exec /mtproxy/mtproto-proxy "$@" --port ${STATISTICS_PORT} --http-ports ${HTTP_PORT} --aes-pwd ${REMOTE_SECRET} --user "${RUN_USER}" ${REMOTE_CONFIG} --nat-info "$INTERNAL_IP:$EXTERNAL_IP" ${SECRET_CMD} ${TAG_CMD}

@@ -1,16 +1,18 @@
 FROM alpine:3.25 AS build
 
-# Build the current Telegram MTProxy master (actively maintained).
+# Build Telegram MTProxy at a pinned commit (actively maintained upstream).
+# Bump MTPROXY_REF deliberately after re-testing the patches against the new tree.
 # randr_compat.patch fixes two musl-only gaps in that source:
 #   - glibc-only <execinfo.h>/backtrace
 #   - glibc-only drand48_r() and friends
-ARG MTPROXY_REF=master
+ARG MTPROXY_REF=96cfd2faeeb6f0c98a79b5d2c5f1dc94fdff3806
 
 COPY ./patches /mtproxy/patches
 
 RUN apk add --no-cache --virtual .build-deps \
       git patch make gcc musl-dev linux-headers openssl-dev zlib-dev \
-    && git clone --depth 1 --branch "${MTPROXY_REF}" https://github.com/TelegramMessenger/MTProxy.git /mtproxy/sources \
+    && git clone https://github.com/TelegramMessenger/MTProxy.git /mtproxy/sources \
+    && git -C /mtproxy/sources checkout --detach "${MTPROXY_REF}" \
     && cd /mtproxy/sources \
     && patch -p0 -i /mtproxy/patches/randr_compat.patch \
     && patch -p0 -i /mtproxy/patches/gcc15_connect_cast.patch \
@@ -18,8 +20,9 @@ RUN apk add --no-cache --virtual .build-deps \
     && install -D -m 0755 objs/bin/mtproto-proxy /mtproxy/mtproto-proxy
 
 FROM alpine:3.25
-LABEL maintainer="Alex Bogatikov <alexey.bogatikov@gmail.com>" \
-      description="Telegram Messenger MTProto zero-configuration proxy server."
+LABEL org.opencontainers.image.source="https://github.com/CRFH67I3/mtproxy-alpine" \
+      org.opencontainers.image.description="Telegram Messenger MTProto proxy on Alpine 3.25 (fork of abogatikov/mtproxy-alpine)" \
+      maintainer="CRFH67I3"
 
 ENV HTTP_PORT=443
 ENV STATISTICS_PORT=2398

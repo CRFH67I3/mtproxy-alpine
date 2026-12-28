@@ -11,6 +11,7 @@
 # Settings come from /etc/conf.d/mtproxy (the same env names as the image).
 
 set -eu
+umask 077
 
 PROG=/opt/mtproxy/mtproto-proxy
 STATE=/var/lib/mtproxy

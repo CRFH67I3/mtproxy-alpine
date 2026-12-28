@@ -1,0 +1,9 @@
+/var/log/mtproxy.log {
+	weekly
+	rotate 4
+	missingok
+	notifempty
+	copytruncate
+	compress
+	delaycompress
+}

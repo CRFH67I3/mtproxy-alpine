@@ -12,6 +12,7 @@ These files are a ready-to-use OpenRC setup.
 | `/etc/init.d/mtproxy` | `etc/init.d/mtproxy` |
 | `/etc/conf.d/mtproxy` | `etc/conf.d/mtproxy` |
 | `/opt/mtproxy/run.sh` | `opt/mtproxy/run.sh` |
+| `/etc/logrotate.d/mtproxy` | `etc/logrotate.d/mtproxy` (optional) |
 
 The service keeps its state (secret, `proxy-multi.conf`, `proxy-secret`) in
 `/var/lib/mtproxy/` — the non-Docker equivalent of the image's `/data` volume.
@@ -19,15 +20,17 @@ The service keeps its state (secret, `proxy-multi.conf`, `proxy-secret`) in
 ## Install
 
 The `mtproto-proxy` binary is expected at `/opt/mtproxy/mtproto-proxy`.
-Build it the same way as the Dockerfile does (Alpine 3.25, OpenSSL 3.5, current
-`TelegramMessenger/MTProxy` master):
+Build it the same way as the Dockerfile does (Alpine 3.25, OpenSSL 3.5,
+`TelegramMessenger/MTProxy` at the commit pinned by `MTPROXY_REF` in the
+top-level Dockerfile):
 
 ```sh
 apk add --no-cache git patch make gcc musl-dev linux-headers openssl-dev zlib-dev
-git clone --depth 1 https://github.com/TelegramMessenger/MTProxy.git /tmp/MTProxy
+git clone https://github.com/TelegramMessenger/MTProxy.git /tmp/MTProxy
 cd /tmp/MTProxy
-patch -p0 -i /path/to/mtproxy-alpine/patches/randr_compat.patch
-patch -p0 -i /path/to/mtproxy-alpine/patches/gcc15_connect_cast.patch
+git checkout --detach 96cfd2faeeb6f0c98a79b5d2c5f1dc94fdff3806
+patch -p0 -i /opt/mtproxy-src/patches/randr_compat.patch
+patch -p0 -i /opt/mtproxy-src/patches/gcc15_connect_cast.patch
 make -j"$(nproc)"
 install -D -m 0755 objs/bin/mtproto-proxy /opt/mtproxy/mtproto-proxy
 ```
@@ -41,7 +44,7 @@ The same steps are used by the top-level Dockerfile and the CI workflow.
 Then, from this `openrc/` directory:
 
 ```sh
-apk add --no-cache curl
+apk add --no-cache curl ca-certificates
 
 install -D -m 0755 opt/mtproxy/run.sh /opt/mtproxy/run.sh
 install -D -m 0755 etc/init.d/mtproxy /etc/init.d/mtproxy
@@ -99,23 +102,23 @@ secret, downloads `proxy-multi.conf` and `proxy-secret`, then **`exec`s
 that forks). Its arguments match the image's CMD and ENTRYPOINT:
 
 ```
---slaves 2 --max-special-connections 60000 --allow-skip-dh
+--slaves 2 --max-special-connections 60000 --allow-skip-dh --http-stats
 --port 2398 --http-ports 443 --aes-pwd ... --user nobody
 --nat-info <internal>:<external> -S <secret> <proxy-multi.conf>
 ```
 
-If you prefer the repository's original `bin/mtproxy.sh` as the service
-command, it also ends in `exec`. But it hardcodes `/data`, `/mtproxy` and
-`/bin/mtproxy.sh`, and needs the image CMD arguments passed explicitly:
+## Log rotation
+
+`supervise-daemon` writes stdout and stderr to `/var/log/mtproxy.log`, which
+grows without bound otherwise. Install the supplied logrotate rule:
 
 ```sh
-#!/sbin/openrc-run
-command="/opt/mtproxy/mtproxy.sh"
-command_args="--slaves 2 --max-special-connections 60000 --allow-skip-dh"
-command_background="yes"
-pidfile="/run/mtproxy.pid"
+apk add --no-cache logrotate
+install -D -m 0644 etc/logrotate.d/mtproxy /etc/logrotate.d/mtproxy
 ```
 
-`command_background="yes"` lets start-stop-daemon background the foreground
-process and write its pidfile; unlike `supervisor="supervise-daemon"` it will
-not restart the proxy if it dies.
+## Note on the original bin/mtproxy.sh
+
+The repository's original `bin/mtproxy.sh` also ends in `exec`, but it hardcodes
+`/data`, `/mtproxy` and `/bin/mtproxy.sh`, runs the proxy as root, and does not
+read `/etc/conf.d/mtproxy`. Use the OpenRC `run.sh` above instead.

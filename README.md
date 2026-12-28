@@ -7,9 +7,12 @@ that automatically sets up a proxy server that speaks Telegram's native MTProto.
 
 ## Quick reference
 
-To start the proxy all you need to do is:
+Build the image from this fork first (see [Building the image](#building-the-image)), then start it:
 
-`docker run -d -p443:443 --name=mtproto-proxy --restart=always abogatikov/mtproxy:latest`
+```sh
+docker build -t mtproxy-alpine:latest .
+docker run -d -p443:443 --name=mtproto-proxy --restart=always -v mtproxy-config:/data mtproxy-alpine:latest
+```
 
 The container's log output (`docker logs mtproto-proxy`) will contain the links to paste into the Telegram app:
 
@@ -23,7 +26,7 @@ The container's log output (`docker logs mtproto-proxy`) will contain the links 
  [+] Using the detected internal IP: 4.3.2.1.
  [*] Final configuration:
  [*]   Secret 1: 91eeab7366ad6a9e60358c45aa3ad989
- [*]   tg:// link for secret 1 auto configuration: tg://proxy?server=1.2.3.4&port=445&secret=91eeab7366ad6a9e60358c45aa3ad989
+ [*]   tg:// link for secret 1 auto configuration: tg://proxy?server=1.2.3.4&port=443&secret=91eeab7366ad6a9e60358c45aa3ad989
  [*]   t.me link for secret 1: https://t.me/proxy?server=1.2.3.4&port=443&secret=91eeab7366ad6a9e60358c45aa3ad989
  [*]   Tag: no tag
  [*]   External IP: 1.2.3.4
@@ -34,7 +37,7 @@ The secret will persist across container upgrades in a volume.
 It is a mandatory configuration parameter: if not provided, it will be generated automatically at container start.
 You may change container's port:
 
-`docker run -d -p445:445 -e HTTP_PORT=445 --name=mtproto-proxy --restart=always -v proxy-config:/data abogatikov/mtproxy:latest`
+`docker run -d -p445:445 -e HTTP_PORT=445 --name=mtproto-proxy --restart=always -v mtproxy-config:/data mtproxy-alpine:latest`
 
 Please note that the proxy gets the Telegram core IP addresses at the start of the container.
 We try to keep the changes to a minimum, but you should restart the container about once a day, just in case.
@@ -43,7 +46,7 @@ We try to keep the changes to a minimum, but you should restart the container ab
 
 If you need to specify a custom secret (say, if you are deploying multiple proxies with DNS load-balancing), you may pass the SECRET environment variable as 16 bytes in lower-case hexidecimals.:
 
-`docker run -d -p443:443 -v proxy-config:/data -e SECRET=00baadf00d15abad1deaa51sbaadcafe abogatikov/mtproxy:latest`
+`docker run -d -p443:443 -v mtproxy-config:/data -e SECRET=00baadf00d15abad1deaa51sbaadcafe mtproxy-alpine:latest`
 
 The proxy may be configured to accept up to 16 different secrets.
 You may specify them explicitly as comma-separated hex strings in the
@@ -51,18 +54,20 @@ You may specify them explicitly as comma-separated hex strings in the
 the secrets automatically using the `SECRET_COUNT` variable to limit
 the number of generated secrets.
 
-`docker run -d -p443:443 -v proxy-config:/data -e SECRET=935ddceb2f6bbbb78363b224099f75c8,2084c7e58d8213296a3206da70356c81 abogatikov/mtproxy:latest`
-`docker run -d -p443:443 -v proxy-config:/data -e SECRET_COUNT=4 abogatikov/mtproxy:latest`
+`docker run -d -p443:443 -v mtproxy-config:/data -e SECRET=935ddceb2f6bbbb78363b224099f75c8,2084c7e58d8213296a3206da70356c81 mtproxy-alpine:latest`
+`docker run -d -p443:443 -v mtproxy-config:/data -e SECRET_COUNT=4 mtproxy-alpine:latest`
 
 A custom advertisement tag may be provided using the TAG environment variable:
-`docker run -d -p443:443 -v proxy-config:/data -e TAG=3f40462915a3e6026a4d790127b95ded abogatikov/mtproxy:latest.`
+`docker run -d -p443:443 -v mtproxy-config:/data -e TAG=3f40462915a3e6026a4d790127b95ded mtproxy-alpine:latest.`
 Please note that the tag is not persistent: you'll have to provide it as an environment variable every time you run an MTProto proxy container.
+
+`RUN_USER` (default `nobody`) is the user `mtproto-proxy` drops to after opening its sockets.
 
 A single worker process is expected to handle tens of thousands of clients on a modern CPU.
 For best performance we artificially limit the proxy to 60000 connections per core and run two workers by default.
 If you have many clients, be sure to adjust the WORKERS variable:
 
-`docker run -d -p443:443 -v proxy-config:/data -e WORKERS=16 abogatikov/mtproxy:latest`
+`docker run -d -p443:443 -v mtproxy-config:/data -e WORKERS=16 mtproxy-alpine:latest`
 
 ## Monitoring
 
@@ -82,14 +87,24 @@ exec mtproto-proxy curl http://localhost:2398/stats.
 ## Running without Docker (Alpine OpenRC)
 
 To run `mtproto-proxy` directly on an Alpine host instead of Docker, use the
-OpenRC service files in [openrc/](openrc/README.md).
+OpenRC service files in [openrc/](openrc/README.md). Alpine uses OpenRC rather
+than systemd, so the systemd unit in the upstream README does not apply here.
 
 ## Building the image
 
-The Dockerfile is based on Alpine 3.25 (OpenSSL 3.5) and builds the current
-`TelegramMessenger/MTProxy` master, with the musl compatibility patch in
-`patches/randr_compat.patch`:
+The Dockerfile is based on Alpine 3.25 (OpenSSL 3.5) and builds
+`TelegramMessenger/MTProxy` at the commit pinned by `ARG MTPROXY_REF`
+(currently `96cfd2faeeb6f0c98a79b5d2c5f1dc94fdff3806`). Two patches are applied:
+
+- `patches/randr_compat.patch` - musl compatibility: the glibc-only
+  `<execinfo.h>`/`backtrace()` and `drand48_r()` family
+- `patches/gcc15_connect_cast.patch` - the `struct sockaddr *` casts GCC 15
+  needs for the two `connect()` calls
 
 ```sh
-docker build -t mtproxy-alpine .
+docker build -t mtproxy-alpine:latest .
 ```
+
+To upgrade MTProxy, change `MTPROXY_REF` to a newer upstream commit, rebuild
+and re-test (the patches may need a refresh). The upstream Makefile hardcodes
+x86-only flags (`-march=core2 -mpclmul -mssse3`), so this build targets x86_64.

@@ -42,6 +42,23 @@ jobs:
           [ "$ok" = 1 ]
           grep -q '^version' /tmp/stats
 
+          # The stats endpoint being up only proves the engine started. Also
+          # wait until it has found at least one Telegram core target.
+          ready=0
+          for i in $(seq 1 30); do
+            if grep -Eq '^total_ready_targets[[:space:]]+[1-9][0-9]*' /tmp/stats; then
+              ready=1
+              break
+            fi
+            sleep 2
+            docker exec mtproxy curl -fsS http://127.0.0.1:2398/stats > /tmp/stats || true
+          done
+          grep -E '^(version|total_ready_targets|total_connections)' /tmp/stats || true
+          [ "$ready" = 1 ]
+
+          docker logs mtproxy | grep -q 'tg://proxy?server='
+          docker exec mtproxy test -s /data/secret
+
       - name: Container logs
         if: always()
         run: docker logs mtproxy || true

@@ -1,15 +1,13 @@
-username?=abogatikov
-reponame?=mtproxy
-version?=SNAPSHOT
+IMAGE ?= mtproxy-alpine
+TAG ?= latest
+
+.PHONY: build push clean
 
 clean:
-	docker rmi $(shell docker images |grep '${username}/${reponame}') || echo "NO IMAGES HERE"
+	-docker rmi $(IMAGE):$(TAG)
 
 build:
-	docker build -t ${username}/${reponame}:${version} -t ${username}/${reponame}:latest .
+	docker build -t $(IMAGE):$(TAG) .
 
 push:
-	docker push ${username}/${reponame}:${version}
-	docker push ${username}/${reponame}:latest
-
-publish: clean build push
+	docker push $(IMAGE):$(TAG)
