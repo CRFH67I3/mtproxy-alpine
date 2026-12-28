@@ -112,6 +112,7 @@ done
 set -- --slaves "$WORKERS" \
 	--max-special-connections 60000 \
 	--allow-skip-dh \
+	--http-stats \
 	--port "$STATISTICS_PORT" \
 	--http-ports "$HTTP_PORT" \
 	--aes-pwd "$STATE/proxy-secret" \

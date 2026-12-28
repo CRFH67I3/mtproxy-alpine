@@ -39,5 +39,6 @@ ENTRYPOINT ["/bin/mtproxy.sh"]
 CMD [ \
   "--slaves", "2", \
   "--max-special-connections", "60000", \
-  "--allow-skip-dh" \
+  "--allow-skip-dh", \
+  "--http-stats" \
 ]
