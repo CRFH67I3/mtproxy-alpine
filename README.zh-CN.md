@@ -78,6 +78,20 @@ MTProto 代理服务器通过 `http://localhost:2398/stats` 端点以制表符�
 - `total_special_connections`：入站客户端连接数
 - `total_max_special_connections`：入站连接上限，等于 60000 乘以 worker 数量。
 
+## 一键安装（Alpine 主机，OpenRC，不使用 Docker）
+
+在 Alpine x86_64 主机上以 root 运行：
+
+```sh
+git clone https://github.com/CRFH67I3/mtproxy-alpine.git /opt/mtproxy-src
+sh /opt/mtproxy-src/install.sh
+```
+
+脚本会检查环境并询问 MTProxy 客户端端口，安装依赖、编译固定 commit 的 MTProxy、
+安装并启动 OpenRC 服务，最后输出 `tg://` 链接和终端二维码。端口被占用、无法访问
+Telegram、编译失败或服务启动失败等情况会给出对应的提示。也可以用
+`MTPROXY_PORT=8443 sh install.sh` 跳过端口询问。
+
 ## 不使用 Docker 运行（Alpine OpenRC）
 
 如果要在 Alpine 主机上直接运行 `mtproto-proxy` 而不是使用 Docker，请使用

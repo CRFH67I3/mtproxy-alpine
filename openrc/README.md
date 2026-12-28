@@ -7,6 +7,9 @@ downloads `proxy-multi.conf` / `proxy-secret` from Telegram, then `exec`s
 On an Alpine host without Docker, the same thing is done by an OpenRC service.
 These files are a ready-to-use OpenRC setup.
 
+The one-click installer in the repository root (`install.sh`) automates all
+of the steps below: run `sh /opt/mtproxy-src/install.sh` as root.
+
 | install to | from this directory |
 | --- | --- |
 | `/etc/init.d/mtproxy` | `etc/init.d/mtproxy` |

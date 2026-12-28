@@ -86,6 +86,22 @@ exec mtproto-proxy curl http://localhost:2398/stats.
 - `total_max_special_connections`: the upper limit on inbound connections.
   Is equal to 60000 multiplied by worker count.
 
+## One-click install (Alpine host, OpenRC)
+
+On an Alpine x86_64 host, as root:
+
+```sh
+git clone https://github.com/CRFH67I3/mtproxy-alpine.git /opt/mtproxy-src
+sh /opt/mtproxy-src/install.sh
+```
+
+The script checks the environment, asks for the MTProxy client port, installs
+the build dependencies, builds the pinned MTProxy commit, installs and starts
+the OpenRC service, then prints the `tg://` link and a terminal QR code.
+Problems such as a busy port, unreachable Telegram, a failed build or a failed
+service start are reported with a specific message. You can set
+`MTPROXY_PORT=8443 sh install.sh` to skip the port question.
+
 ## Running without Docker (Alpine OpenRC)
 
 To run `mtproto-proxy` directly on an Alpine host instead of Docker, use the

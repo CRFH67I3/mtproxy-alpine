@@ -78,5 +78,6 @@ jobs:
             sh -n openrc/opt/mtproxy/run.sh
             sh -n openrc/etc/init.d/mtproxy
             sh -n bin/mtproxy.sh
+            sh -n install.sh
             echo "shell syntax OK"
           '
