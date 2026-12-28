@@ -25,6 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run -d --name mtproxy \
+            --ulimit nofile=1048576:1048576 \
             -e HTTP_PORT=8443 -e STATISTICS_PORT=2398 \
             -e EXTERNAL_IP=127.0.0.1 -e INTERNAL_IP=127.0.0.1 \
             mtproxy-alpine:ci
