@@ -92,6 +92,11 @@ sh /opt/mtproxy-src/install.sh
 Telegram、编译失败或服务启动失败等情况会给出对应的提示。也可以用
 `MTPROXY_PORT=8443 sh install.sh` 跳过端口询问。
 
+脚本还会自动探测 `INTERNAL_IP`（网卡地址，来自 `ip -4 route get 1.1.1.1`）和
+`EXTERNAL_IP`（公网 IPv4，会依次尝试 ipify、ifconfig.me、ip.sb 等接口），然后
+让你确认；探测失败会提示手动输入。也可用 `MTPROXY_INTERNAL_IP=...` 和
+`MTPROXY_EXTERNAL_IP=...` 手动指定。
+
 ## 不使用 Docker 运行（Alpine OpenRC）
 
 如果要在 Alpine 主机上直接运行 `mtproto-proxy` 而不是使用 Docker，请使用

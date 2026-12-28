@@ -102,6 +102,12 @@ Problems such as a busy port, unreachable Telegram, a failed build or a failed
 service start are reported with a specific message. You can set
 `MTPROXY_PORT=8443 sh install.sh` to skip the port question.
 
+It also auto-detects `INTERNAL_IP` (the NIC address, from `ip -4 route get
+1.1.1.1`) and `EXTERNAL_IP` (public IPv4, via ipify/ifconfig.me/ip.sb fallback
+endpoints), then asks you to confirm them; if detection fails, it prompts for
+manual input. Override them with `MTPROXY_INTERNAL_IP=...` and
+`MTPROXY_EXTERNAL_IP=...`.
+
 ## Running without Docker (Alpine OpenRC)
 
 To run `mtproto-proxy` directly on an Alpine host instead of Docker, use the
