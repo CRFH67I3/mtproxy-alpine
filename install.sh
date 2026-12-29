@@ -122,7 +122,7 @@ esac
 # 0. 基本检查
 # ---------------------------------------------------------------------------
 if [ "$(id -u)" -ne 0 ]; then
-	fail "请用 root 运行（当前 uid=$(id -u)）。例如：su - 后执行 sh install.sh"
+	fail "请用 root 运行（当前 uid=$(id -u)）。例如：su - 后执行 sh install.sh，或配置好 doas 后执行 doas sh install.sh"
 fi
 
 if [ ! -t 0 ] && [ "${MTPROXY_ASSUME_YES:-0}" != 1 ]; then

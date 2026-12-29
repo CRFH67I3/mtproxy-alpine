@@ -71,7 +71,7 @@ confirm_yes() {
 # 0. 基本检查
 # ---------------------------------------------------------------------------
 if [ "$(id -u)" -ne 0 ]; then
-	fail "请用 root 运行（当前 uid=$(id -u)）。例如：su - 后执行 sh uninstall.sh"
+	fail "请用 root 运行（当前 uid=$(id -u)）。例如：su - 后执行 sh uninstall.sh，或配置好 doas 后执行 doas sh uninstall.sh"
 fi
 [ -r /etc/alpine-release ] || fail "此脚本只支持 Alpine Linux（找不到 /etc/alpine-release）。"
 command -v apk >/dev/null 2>&1 || fail "找不到 apk，无法继续。"
