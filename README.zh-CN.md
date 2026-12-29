@@ -50,7 +50,7 @@ docker run -d -p443:443 --name=mtproto-proxy --restart=always -v mtproxy-config:
 
 如果你需要指定自定义密钥（例如使用 DNS 负载均衡部署多个代理），可以通过 `SECRET` 环境变量传入 16 字节的小写十六进制字符串：
 
-`docker run -d -p443:443 -v mtproxy-config:/data -e SECRET=00baadf00d15abad1deaa51sbaadcafe mtproxy-alpine:latest`
+`docker run -d -p443:443 -v mtproxy-config:/data -e SECRET=00baadf00d15abad1deaa51cbaadcafe mtproxy-alpine:latest`
 
 代理最多可配置接受 16 个不同的密钥。
 你可以在 `SECRET` 环境变量中用逗号分隔的十六进制字符串显式指定这些密钥，也可以让容器通过 `SECRET_COUNT` 变量自动生成指定数量的密钥。
@@ -59,7 +59,7 @@ docker run -d -p443:443 --name=mtproto-proxy --restart=always -v mtproxy-config:
 `docker run -d -p443:443 -v mtproxy-config:/data -e SECRET_COUNT=4 mtproxy-alpine:latest`
 
 可以使用 `TAG` 环境变量提供自定义广告标签：
-`docker run -d -p443:443 -v mtproxy-config:/data -e TAG=3f40462915a3e6026a4d790127b95ded mtproxy-alpine:latest.`
+`docker run -d -p443:443 -v mtproxy-config:/data -e TAG=3f40462915a3e6026a4d790127b95ded mtproxy-alpine:latest`
 请注意，标签不会持久化：每次运行 MTProto 代理容器时，你都需要以环境变量形式提供它。
 
 `RUN_USER`（默认 `nobody`）是 `mtproto-proxy` 在打开套接字后降权切换到的用户。

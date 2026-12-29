@@ -121,8 +121,13 @@ apk add --no-cache logrotate
 install -D -m 0644 etc/logrotate.d/mtproxy /etc/logrotate.d/mtproxy
 ```
 
+Alpine's `logrotate` package ships a daily periodic job
+(`/etc/periodic/daily/logrotate`); make sure `crond` is running. If you removed
+that job, schedule `/usr/sbin/logrotate /etc/logrotate.conf` yourself.
+
 ## Note on the original bin/mtproxy.sh
 
-The repository's original `bin/mtproxy.sh` also ends in `exec`, but it hardcodes
-`/data`, `/mtproxy` and `/bin/mtproxy.sh`, runs the proxy as root, and does not
-read `/etc/conf.d/mtproxy`. Use the OpenRC `run.sh` above instead.
+The Docker entrypoint `bin/mtproxy.sh` also ends in `exec`, but it hardcodes
+`/data`, `/mtproxy` and `/bin/mtproxy.sh` and does not read `/etc/conf.d/mtproxy`.
+It reads Docker-style environment variables and drops to `RUN_USER` (default
+`nobody`). Use the OpenRC `run.sh` above for native installs.

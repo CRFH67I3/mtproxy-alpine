@@ -49,9 +49,9 @@ We try to keep the changes to a minimum, but you should restart the container ab
 
 ## Custom configuration
 
-If you need to specify a custom secret (say, if you are deploying multiple proxies with DNS load-balancing), you may pass the SECRET environment variable as 16 bytes in lower-case hexidecimals.:
+If you need to specify a custom secret (say, if you are deploying multiple proxies with DNS load-balancing), you may pass the SECRET environment variable as 16 bytes in lower-case hexadecimals:
 
-`docker run -d -p443:443 -v mtproxy-config:/data -e SECRET=00baadf00d15abad1deaa51sbaadcafe mtproxy-alpine:latest`
+`docker run -d -p443:443 -v mtproxy-config:/data -e SECRET=00baadf00d15abad1deaa51cbaadcafe mtproxy-alpine:latest`
 
 The proxy may be configured to accept up to 16 different secrets.
 You may specify them explicitly as comma-separated hex strings in the
@@ -63,7 +63,7 @@ the number of generated secrets.
 `docker run -d -p443:443 -v mtproxy-config:/data -e SECRET_COUNT=4 mtproxy-alpine:latest`
 
 A custom advertisement tag may be provided using the TAG environment variable:
-`docker run -d -p443:443 -v mtproxy-config:/data -e TAG=3f40462915a3e6026a4d790127b95ded mtproxy-alpine:latest.`
+`docker run -d -p443:443 -v mtproxy-config:/data -e TAG=3f40462915a3e6026a4d790127b95ded mtproxy-alpine:latest`
 Please note that the tag is not persistent: you'll have to provide it as an environment variable every time you run an MTProto proxy container.
 
 `RUN_USER` (default `nobody`) is the user `mtproto-proxy` drops to after opening its sockets.
