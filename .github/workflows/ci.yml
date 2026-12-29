@@ -71,6 +71,7 @@ jobs:
             sh -n bin/mtproxy.sh
             sh -n install.sh
             sh -n uninstall.sh
+            sh -n .github/scripts/doas-e2e.sh
             echo "shell syntax OK"
           '
 
@@ -135,3 +136,17 @@ jobs:
               test ! -e /root/mtproxy-test
               echo "installer e2e OK"
             '
+
+  doas-e2e:
+    name: Non-root auto-doas install + uninstall on Alpine 3.25
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Non-root installer auto-elevates via doas (never sudo)
+        run: |
+          docker run --rm --privileged \
+            -v "$PWD:/src:ro" \
+            alpine:3.25 sh /src/.github/scripts/doas-e2e.sh

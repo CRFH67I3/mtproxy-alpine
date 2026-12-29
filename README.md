@@ -91,16 +91,18 @@ exec mtproto-proxy curl http://localhost:2398/stats.
 
 ## One-click install (Alpine host, OpenRC)
 
-On an Alpine x86_64 host, as root (root login, `su -`, or a configured `doas`):
+On an Alpine x86_64 host:
 
 ```sh
 git clone https://github.com/CRFH67I3/mtproxy-alpine.git /opt/mtproxy-src
 sh /opt/mtproxy-src/install.sh
 ```
 
-`doas` is optional: the script only requires effective uid 0. If `doas` is
-already configured, `doas sh /opt/mtproxy-src/install.sh` works too; the script
-never installs `doas` or edits `/etc/doas.conf`.
+The script checks the current user first. As root it runs directly; as a normal
+user it automatically re-executes itself through `doas` (Alpine's recommended
+sudo replacement) and passes the `MTPROXY_*` settings through. It never uses
+sudo. If `doas` is not installed or configured it exits with instructions; the
+script does not install `doas` or edit `/etc/doas.conf`.
 
 Tested on Alpine 3.22-3.25 (x86_64). On any other Alpine release the installer
 warns and asks to confirm; for unattended use set

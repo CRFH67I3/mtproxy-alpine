@@ -37,6 +37,7 @@ usage() {
 
 一键卸载 MTProxy（Alpine + OpenRC），删除安装的文件、服务、日志和日志轮转配置，
 并尝试卸载由 install.sh 记录的依赖软件包。
+以 root 运行；普通用户会自动通过 doas 提权（不使用 sudo）。
 
   -y, --yes   跳过所有确认提示（包括共享软件包；请确认你知道自己在做什么）
   -h, --help  显示本帮助
@@ -71,7 +72,18 @@ confirm_yes() {
 # 0. 基本检查
 # ---------------------------------------------------------------------------
 if [ "$(id -u)" -ne 0 ]; then
-	fail "请用 root 运行（当前 uid=$(id -u)）。例如：su - 后执行 sh uninstall.sh，或配置好 doas 后执行 doas sh uninstall.sh"
+	if [ "${MTPROXY_ELEVATED:-0}" = 1 ]; then
+		fail "已经通过 doas 重执行，但当前仍不是 root（uid=$(id -u)）。"
+	fi
+	if ! command -v doas >/dev/null 2>&1; then
+		fail "当前用户 $(id -un)（uid=$(id -u)）不是 root，且未安装 doas。请直接以 root 登录（su -），或先 apk add doas 并配置 /etc/doas.conf。本脚本不使用 sudo。"
+	fi
+	info "当前用户 $(id -un)（uid=$(id -u)）不是 root，改用 doas 自动提权重新执行……"
+	if [ "$ASSUME_YES" = 1 ]; then
+		exec doas env MTPROXY_ELEVATED=1 MTPROXY_ASSUME_YES=1 /bin/sh "$0" --yes
+	else
+		exec doas env MTPROXY_ELEVATED=1 MTPROXY_ASSUME_YES=0 /bin/sh "$0"
+	fi
 fi
 [ -r /etc/alpine-release ] || fail "此脚本只支持 Alpine Linux（找不到 /etc/alpine-release）。"
 command -v apk >/dev/null 2>&1 || fail "找不到 apk，无法继续。"

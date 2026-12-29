@@ -83,16 +83,17 @@ MTProto 代理服务器通过 `http://localhost:2398/stats` 端点以制表符�
 
 ## 一键安装（Alpine 主机，OpenRC，不使用 Docker）
 
-在 Alpine x86_64 主机上以 root 运行（直接 root 登录、`su -`，或已配置好的 `doas`）：
+在 Alpine x86_64 主机上运行：
 
 ```sh
 git clone https://github.com/CRFH67I3/mtproxy-alpine.git /opt/mtproxy-src
 sh /opt/mtproxy-src/install.sh
 ```
 
-`doas` 是可选的：脚本只检查有效 uid 是否为 0，已配置好时
-`doas sh /opt/mtproxy-src/install.sh` 同样可用；脚本不会自动安装 `doas` 或修改
-`/etc/doas.conf`。
+脚本会先判断当前用户：是 root 就直接运行；是普通用户则自动通过 `doas`
+（Alpine 推荐的 sudo 替代工具）重新执行，并把 `MTPROXY_*` 配置传过去。
+脚本不使用 sudo；若没有安装或配置 `doas`，会退出并给出提示。脚本不会自动安装
+`doas` 或修改 `/etc/doas.conf`。
 
 已在 Alpine 3.22–3.25（x86_64）上测试。其它 Alpine 版本会给出警告并要求确认；
 非交互使用请设置 `MTPROXY_ALLOW_UNTESTED_ALPINE=1` 才允许在未测试版本上尝试。

@@ -102,6 +102,7 @@ usage() {
 
 一键在 Alpine Linux（OpenRC）上安装并启动 MTProxy，不使用 Docker。
 会询问客户端端口，并输出 tg:// 链接和终端二维码。
+以 root 运行；普通用户会自动通过 doas 提权（不使用 sudo）。
 
 环境变量（都可不填）：
   MTPROXY_PORT          客户端端口；设置后不再询问
@@ -122,7 +123,26 @@ esac
 # 0. 基本检查
 # ---------------------------------------------------------------------------
 if [ "$(id -u)" -ne 0 ]; then
-	fail "请用 root 运行（当前 uid=$(id -u)）。例如：su - 后执行 sh install.sh，或配置好 doas 后执行 doas sh install.sh"
+	if [ "${MTPROXY_ELEVATED:-0}" = 1 ]; then
+		fail "已经通过 doas 重执行，但当前仍不是 root（uid=$(id -u)）。"
+	fi
+	if ! command -v doas >/dev/null 2>&1; then
+		fail "当前用户 $(id -un)（uid=$(id -u)）不是 root，且未安装 doas。请直接以 root 登录（su -），或先 apk add doas 并配置 /etc/doas.conf。本脚本不使用 sudo。"
+	fi
+	info "当前用户 $(id -un)（uid=$(id -u)）不是 root，改用 doas 自动提权重新执行……"
+	# OpenDoas 默认会清空环境，因此把安装配置显式通过 env 传给 root 子进程。
+	exec doas env \
+		MTPROXY_ELEVATED=1 \
+		MTPROXY_ASSUME_YES="${MTPROXY_ASSUME_YES:-}" \
+		MTPROXY_ALLOW_UNTESTED_ALPINE="${MTPROXY_ALLOW_UNTESTED_ALPINE:-}" \
+		MTPROXY_PORT="${MTPROXY_PORT:-}" \
+		MTPROXY_STATS_PORT="${MTPROXY_STATS_PORT:-}" \
+		MTPROXY_WAIT_SECONDS="${MTPROXY_WAIT_SECONDS:-}" \
+		MTPROXY_INTERNAL_IP="${MTPROXY_INTERNAL_IP:-}" \
+		MTPROXY_EXTERNAL_IP="${MTPROXY_EXTERNAL_IP:-}" \
+		MTPROXY_COMMIT="${MTPROXY_COMMIT:-}" \
+		MTPROXY_UPSTREAM_URL="${MTPROXY_UPSTREAM_URL:-}" \
+		/bin/sh "$0" "$@"
 fi
 
 if [ ! -t 0 ] && [ "${MTPROXY_ASSUME_YES:-0}" != 1 ]; then

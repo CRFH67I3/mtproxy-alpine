@@ -8,9 +8,9 @@ On an Alpine host without Docker, the same thing is done by an OpenRC service.
 These files are a ready-to-use OpenRC setup.
 
 The one-click installer in the repository root (`install.sh`) automates all
-of the steps below: run `sh /opt/mtproxy-src/install.sh` as root (or
-`doas sh /opt/mtproxy-src/install.sh` if `doas` is configured). To uninstall,
-run `sh /opt/mtproxy-src/uninstall.sh` as root.
+of the steps below: run `sh /opt/mtproxy-src/install.sh`. As root it runs
+directly; as a normal user it re-executes itself through `doas` automatically
+(no sudo is used). To uninstall, run `sh /opt/mtproxy-src/uninstall.sh`.
 
 | install to | from this directory |
 | --- | --- |
