@@ -44,14 +44,21 @@ export MTPROXY_EXTERNAL_IP=127.0.0.1
 export MTPROXY_WAIT_SECONDS=60
 
 sh install.sh
+WITH_DOAS
+
+# These paths are root-owned (state directory is mode 700), so assert them
+# from the root shell after the builder's install.sh has returned.
 test -x /opt/mtproxy/mtproto-proxy
 test -s /var/lib/mtproxy/secret
 test -s /var/lib/mtproxy/installer-packages
 curl -fsS http://127.0.0.1:12399/stats | grep -q '^version'
+rc-service mtproxy status | grep -q 'status: started'
 
+su -s /bin/sh builder <<'UNINSTALL_DOAS'
+set -eu
 cd /
 sh /home/builder/mtproxy-src/uninstall.sh --yes
-WITH_DOAS
+UNINSTALL_DOAS
 
 test ! -e /etc/init.d/mtproxy
 test ! -e /etc/conf.d/mtproxy
