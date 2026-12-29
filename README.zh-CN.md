@@ -119,11 +119,10 @@ sh /opt/mtproxy-src/uninstall.sh
 它只卸载 `install.sh` 记录的软件包；如果某个软件包还被其它已安装软件包依赖，
 会列出依赖者、说明原因并询问（默认保留）。`--yes` 跳过所有确认。
 
-## 不使用 Docker 运行（Alpine OpenRC）
+### 手动安装（可选）
 
-如果要在 Alpine 主机上直接运行 `mtproto-proxy` 而不是使用 Docker，请使用
-[openrc/](openrc/README.md) 中的 OpenRC 服务文件。Alpine 使用 OpenRC 而不是
-systemd，因此上游 README 中的 systemd 单元在此不适用。
+如果不想用一键脚本，[openrc/](openrc/README.md) 里有使用 OpenRC 文件手动安装的
+步骤。Alpine 使用 OpenRC 而不是 systemd，因此上游 README 中的 systemd 单元在此不适用。
 
 ## 构建镜像
 

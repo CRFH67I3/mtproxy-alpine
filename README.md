@@ -132,11 +132,11 @@ installer's package manifest. It only removes packages recorded by `install.sh`;
 if another installed package still depends on one, it lists those dependents
 and asks before removing it (default: keep). `--yes` skips all prompts.
 
-## Running without Docker (Alpine OpenRC)
+### Manual install (optional)
 
-To run `mtproto-proxy` directly on an Alpine host instead of Docker, use the
-OpenRC service files in [openrc/](openrc/README.md). Alpine uses OpenRC rather
-than systemd, so the systemd unit in the upstream README does not apply here.
+If you prefer not to use the one-click script, [openrc/](openrc/README.md)
+documents the manual steps with the OpenRC service files. Alpine uses OpenRC
+rather than systemd, so the systemd unit in the upstream README does not apply here.
 
 ## Building the image
 
